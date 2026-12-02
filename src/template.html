@@ -59,6 +59,10 @@
     <symbol id="i-fwd" viewBox="0 0 24 24"><path d="M13 6l6 6-6 6M5 6l6 6-6 6"/></symbol>
     <symbol id="i-start" viewBox="0 0 24 24"><path d="M6 5v14M18 6l-8 6 8 6z"/></symbol>
     <symbol id="i-run" viewBox="0 0 24 24"><path d="M4 18l5-6-5-6M11 18l5-6-5-6M18 6v12"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11.2L12 4l8.5 7.2"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></symbol>
+    <symbol id="i-ask" viewBox="0 0 24 24"><path d="M4.5 5.5h15v10h-8l-4.5 4v-4h-2.5z"/><path d="M9.6 8.9a2.4 2.4 0 1 1 3.3 2.2c-.6.3-.9.7-.9 1.3"/><path d="M12 14.2v.1"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></symbol>
+    <symbol id="i-dev" viewBox="0 0 24 24"><path d="M8.5 8L4 12l4.5 4M15.5 8L20 12l-4.5 4M13.5 6l-3 12"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><path d="M7 15l4-5 3 3 5-7"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
@@ -85,19 +89,23 @@
 
   <nav id="rail" aria-label="Panels">
     <a class="brand" title="ARIEN — physics-based solar forecasting"><img src="@@LOGO@@" alt="ARIEN" width="52" height="11"></a>
+    <button data-view="twin" title="Home: your 3D twin" aria-pressed="true"><svg><use href="#i-home"/></svg><span>Home</span></button>
     <button data-view="design" title="Design planner (0)" aria-pressed="false"><svg><use href="#i-design"/></svg><span>Design</span></button>
-    <span class="rail-sep"></span>
-    <button data-panel="site" title="Location (1)"><svg><use href="#i-site"/></svg><span>Site</span></button>
-    <button data-panel="time" title="Weather period (2)"><svg><use href="#i-time"/></svg><span>Weather</span></button>
-    <button data-panel="panels" title="Solar arrays (3)"><svg><use href="#i-panels"/></svg><span>Arrays</span></button>
-    <button data-panel="objects" title="Objects (4)"><svg><use href="#i-objects"/></svg><span>Objects</span></button>
-    <button data-panel="models" title="Irradiance models (5)"><svg><use href="#i-models"/></svg><span>Models</span></button>
-    <button data-panel="shading" title="Shading (6)"><svg><use href="#i-shade"/></svg><span>Shading</span></button>
-    <button data-panel="meta" title="Meta-learning (7)"><svg><use href="#i-meta"/></svg><span>Meta</span></button>
-    <button data-view="dashboard" title="Dashboard: savings, forecast, report" aria-pressed="false"><svg><use href="#i-dash"/></svg><span>Dashboard</span></button>
+    <button data-view="customer" class="user-only" title="Your solar plan: what it makes and saves, any dates, the sun" aria-pressed="false"><svg><use href="#i-sun"/></svg><span>My plan</span></button>
+    <button data-ask class="user-only" title="Ask about your solar" aria-pressed="false"><svg><use href="#i-ask"/></svg><span>Ask</span></button>
+    <span class="rail-sep dev-only"></span>
+    <button data-panel="site" class="dev-only" title="Location (1)"><svg><use href="#i-site"/></svg><span>Site</span></button>
+    <button data-panel="time" class="dev-only" title="Weather period (2)"><svg><use href="#i-time"/></svg><span>Weather</span></button>
+    <button data-panel="panels" class="dev-only" title="Solar arrays (3)"><svg><use href="#i-panels"/></svg><span>Arrays</span></button>
+    <button data-panel="objects" class="dev-only" title="Objects (4)"><svg><use href="#i-objects"/></svg><span>Objects</span></button>
+    <button data-panel="models" class="dev-only" title="Irradiance models (5)"><svg><use href="#i-models"/></svg><span>Models</span></button>
+    <button data-panel="shading" class="dev-only" title="Shading (6)"><svg><use href="#i-shade"/></svg><span>Shading</span></button>
+    <button data-panel="meta" class="dev-only" title="Meta-learning (7)"><svg><use href="#i-meta"/></svg><span>Meta</span></button>
+    <button data-view="dashboard" class="dev-only" title="Dashboard: savings, forecast, report" aria-pressed="false"><svg><use href="#i-dash"/></svg><span>Dashboard</span></button>
     <span class="rail-gap"></span>
-    <button data-mode="customer" title="Customer view (Alt+M)"><svg><use href="#i-eye"/></svg><span>Customer</span></button>
-    <button data-panel="world" title="3D world and keys (8)"><svg><use href="#i-world"/></svg><span>World</span></button>
+    <button data-mode="customer" class="dev-only mode-switch" title="Switch to the user view (Alt+M)"><svg><use href="#i-eye"/></svg><span>User mode</span></button>
+    <button data-mode="dev" class="user-only mode-switch" title="Switch to the developer view (Alt+M)"><svg><use href="#i-dev"/></svg><span>Dev mode</span></button>
+    <button data-panel="world" class="dev-only" title="3D world and keys (8)"><svg><use href="#i-world"/></svg><span>World</span></button>
   </nav>
 
   <aside id="drawer" hidden aria-labelledby="drawer-title">
@@ -429,16 +437,16 @@
 
   <div id="hud">
     <div class="hud-power">
-      <span class="eyebrow">Total power</span>
+      <span class="eyebrow"><span class="dev-only">Total power</span><span class="user-only">Your panels now</span></span>
       <div class="power"><span id="hud-kw">0.00</span><small>kW</small></div>
       <div class="hud-sub mono" id="hud-sub">—</div>
     </div>
     <div class="hud-wx" id="hud-wx">—</div>
     <div class="hud-btns">
       <button class="chip" id="btn-visuals" aria-pressed="true" title="Weather visuals (V)"><svg><use href="#i-eye"/></svg>Visuals</button>
-      <button class="chip" id="btn-dash" aria-pressed="false" title="Analysis: model comparison over the period (D)"><svg><use href="#i-chart"/></svg>Analysis</button>
+      <button class="chip dev-only" id="btn-dash" aria-pressed="false" title="Analysis: model comparison over the period (D)"><svg><use href="#i-chart"/></svg>Analysis</button>
     </div>
-    <div class="hud-btns">
+    <div class="hud-btns dev-only">
       <button class="chip" id="btn-forecast" title="Energy over the next 7 days"><svg><use href="#i-bolt"/></svg>Forecast</button>
       <button class="chip" id="btn-yield" title="Energy over a year of real weather"><svg><use href="#i-bars"/></svg>Est. yield</button>
       <button class="chip" id="btn-traces" aria-pressed="false" title="Line traces from each cell toward the sun (T)"><svg><use href="#i-shade"/></svg>Traces</button>
@@ -483,7 +491,7 @@
       <div class="tb-days" id="t-days"></div>
     </div>
     <div class="tb-clock mono" id="t-clock">—</div>
-    <button class="btn primary run" id="t-run" title="Compute the whole period at 15-minute steps"><svg><use href="#i-run"/></svg><span class="run-label">Fast-forward period</span></button>
+    <button class="btn primary run dev-only" id="t-run" title="Compute the whole period at 15-minute steps"><svg><use href="#i-run"/></svg><span class="run-label">Fast-forward period</span></button>
   </footer>
 
   <section id="planner" hidden aria-label="Design planner">
@@ -579,7 +587,17 @@
       <footer class="cu-foot"><span id="cu-foot-text"></span><button class="link" id="cu-dev" type="button" title="Switch to the developer view (Alt+M)">Developer view</button></footer></div>
   </section>
 
-  <button id="cu-back" type="button">&larr; My solar plan</button>
+
+  <div id="u-info" hidden role="dialog" aria-labelledby="u-info-title">
+    <header><h3 id="u-info-title"></h3><button class="icon-btn" id="u-info-close" type="button" title="Close (Esc)"><svg><use href="#i-close"/></svg></button></header>
+    <div id="u-info-body"></div>
+    <p class="u-info-foot">To change it, open <b>Design</b>.</p>
+  </div>
+
+  <aside id="ask-panel" hidden aria-label="Ask about your solar">
+    <header class="drawer-head"><h2>Ask about your solar</h2><button class="icon-btn" id="ask-close" type="button" title="Close (Esc)"><svg><use href="#i-close"/></svg></button></header>
+    <div class="ask-body" id="ask-body"></div>
+  </aside>
 
   <div id="modebar" hidden><span id="modebar-text"></span> <button id="modebar-done" type="button" hidden disabled>Finish</button> <kbd>Esc</kbd> to cancel</div>
   <div id="toasts" aria-live="polite"></div>
@@ -648,6 +666,7 @@
 <script>/*@@CHARTS@@*/</script>
 <script>/*@@FINANCE@@*/</script>
 <script>/*@@DASHBOARD@@*/</script>
+<script>/*@@PRODUCTS@@*/</script>
 <script>/*@@ASK@@*/</script>
 <script>/*@@CUSTOMER@@*/</script>
 <script>/*@@REPORT@@*/</script>

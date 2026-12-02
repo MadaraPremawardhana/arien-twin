@@ -51,7 +51,7 @@
     const a = m.a, gen = m.y1.generation;
     return { kwh: gen, specific: gen / Math.max(m.kwp, 1e-6), savings: m.y1.selfSaving + m.y1.exportIncome - a.maintenance, selfSaving: m.y1.selfSaving, exportIncome: m.y1.exportIncome,
       selfShare: m.sc.selfUseShare, payback: m.cf.payback, lifetime: m.cf.lifetime, net: m.life.net, capex: m.cf.capex, co2kg: gen * a.carbonFactor,
-      shadingPct: m.y.shadingLoss || 0, shadingBy: (m.y.shadingBy || []).map(r => ({ label: friendlyCause(r.label), kwh: r.kwh })), monthly: m.monthly,
+      batteryNoCost: !!(battery() && !(battery().cost > 0)), shadingPct: m.y.shadingLoss || 0, shadingBy: (m.y.shadingBy || []).map(r => ({ label: friendlyCause(r.label), kwh: r.kwh })), monthly: m.monthly,
       battery: { capacity: 5, selfShare: m.scBatt.selfUseShare, extraKwh: Math.max(0, (m.scBatt.selfUseShare - m.sc.selfUseShare) * gen) } };
   }
   /** Battery and inverter sizes from the year of hourly results (computed once per set of results) */
@@ -72,11 +72,12 @@
       tilt: g.length === 1 || new Set(g.map(x => Math.round(x.tilt))).size === 1 ? Math.round(g[0].tilt) : null, mount: g.length === 1 ? g[0].mount : null };
   }
   /** Value of the energy in a range: matched hour by hour against a typical home's use */
+  const battery = () => (S.finance && S.finance.battery) || null;
   function rangeValue(r) {
     const a = metrics ? metrics.a : api.finAssume();
     const pv = [], load = [];
     for (let k = 0; k < r.hours.kw.length; k++) { const t = r.hours.t0 + (k + 0.5) * HR; pv.push(r.hours.kw[k]); load.push(F.loadAt(t, a.annualUse, api.offsetAt(t))); }
-    const sc = F.selfConsumption(pv, load, null);
+    const sc = F.selfConsumption(pv, load, battery());
     const self = sc.selfUsed * a.importPrice / 100, exp = sc.exported * a.exportPrice / 100;
     return { total: self + exp, self, export: exp, selfShare: sc.selfUseShare };
   }
@@ -111,10 +112,7 @@
       <section class="cu-card cu-sun" id="cu-sun"></section>
       <section class="cu-card cu-ask" id="cu-ask">
         <header class="cu-card-head"><h3>Ask about your solar</h3><span class="cu-hint" id="cu-ask-hint">answered from your own results</span></header>
-        <div class="cu-log" id="cu-log" aria-live="polite"></div>
-        <form class="cu-ask-form" id="cu-ask-form"><input id="cu-q" type="text" autocomplete="off" placeholder="e.g. How much would I have made last July?" aria-label="Your question"><button class="btn primary" type="submit">Ask</button></form>
-        <div class="cu-chips" id="cu-suggest"></div>
-        <p class="cu-small" id="cu-ai-note" hidden>Questions about brands, prices and anything the built-in answers don’t cover go to an AI (Claude, by Anthropic) that searches the web. Your question and a summary of your plan are sent; not your name or address.</p>
+        ${askMarkup('cu')}
       </section>
       <details class="cu-card cu-how" id="cu-how"><summary>How this is worked out</summary><div id="cu-how-body"></div></details>`;
     const presets = [['Today', 'today'], ['Next 7 days', 'next7'], ['Last 7 days', 'last7'], ['This month', 'month'], ['Last month', 'lastmonth'], ['Last 12 months', 'last12'], ['Next 12 months', 'next12']];
@@ -122,9 +120,7 @@
     $$('#cu-presets [data-preset]').forEach(b => { b.onclick = () => { const r = preset(b.dataset.preset); setRange(r[0], r[1]); }; });
     const onDate = () => { clearTimeout(onDate.t); onDate.t = setTimeout(() => { const a = $('#cu-from').value, b = $('#cu-to').value; if (a && b) setRange(a, b); }, 350); };
     $('#cu-from').addEventListener('change', onDate); $('#cu-to').addEventListener('change', onDate);
-    $('#cu-ask-form').addEventListener('submit', (e) => { e.preventDefault(); const q = $('#cu-q').value.trim(); if (q) { $('#cu-q').value = ''; ask(q); } });
-    suggest(A.SUGGESTED.slice(0, 6));
-    $('#cu-ai-note').hidden = !api.aiEndpoint();
+    wireAsk('cu');
     if (api.aiEndpoint()) $('#cu-ask-hint').textContent = 'answered from your own results, and the web when needed';
   }
   function preset(k) {
@@ -147,11 +143,11 @@
     const pb = y.payback ? `${num(y.payback, 1)} <small>years</small>` : '<small>not within</small> ' + num(y.lifetime) + ' <small>years</small>';
     $('#cu-hero').innerHTML = `
       <p class="cu-eyebrow">Your solar plan</p>
-      <h2 class="cu-headline">${num(d.panels)} solar panels should make about <b>${num(y.kwh)} kWh</b> a year and save you around <b>${gbp(y.savings)}</b> a year.</h2>
+      <h2 class="cu-headline">${num(d.panels)} solar panels${battery() ? ` and a ${num(battery().capacity, battery().capacity % 1 ? 1 : 0)} kWh battery` : ''} should make about <b>${num(y.kwh)} kWh</b> a year and save you around <b>${gbp(y.savings)}</b> a year.</h2>
       <div class="cu-tiles">
         <div class="cu-tile"><span class="cu-tile-label">Makes in a year</span><span class="cu-tile-value">${num(y.kwh)} <small>kWh</small></span><span class="cu-tile-sub">${num(y.kwh / Math.max(a.annualUse, 1) * 100)}% of what a typical home uses</span></div>
         <div class="cu-tile"><span class="cu-tile-label">Saves in a year</span><span class="cu-tile-value">${gbp(y.savings)}</span><span class="cu-tile-sub">${gbp(y.selfSaving)} off your bills, ${gbp(y.exportIncome)} from selling the rest</span></div>
-        <div class="cu-tile"><span class="cu-tile-label">Pays for itself in</span><span class="cu-tile-value">${pb}</span><span class="cu-tile-sub">${y.payback ? `then about ${gbp(y.net)} better off over ${num(y.lifetime)} years` : `an installer’s quote may change this`}</span></div>
+        <div class="cu-tile"><span class="cu-tile-label">Pays for itself in</span><span class="cu-tile-value">${pb}</span><span class="cu-tile-sub">${battery() && !(battery().cost > 0) ? 'not counting the battery’s price: tell Ask what you were quoted' : y.payback ? `then about ${gbp(y.net)} better off over ${num(y.lifetime)} years` : `an installer’s quote may change this`}</span></div>
         <div class="cu-tile"><span class="cu-tile-label">CO₂ avoided</span><span class="cu-tile-value">${num(y.co2kg / 1000, 2)} <small>tonnes a year</small></span><span class="cu-tile-sub">by using less grid electricity</span></div>
       </div>
       <p class="cu-small">Estimates for the first year, using last year’s weather at your site and today’s prices (${num(a.importPrice, 1)}p per kWh to buy, ${num(a.exportPrice, 1)}p to sell). Installed cost about ${gbp(y.capex)}.</p>`;
@@ -192,6 +188,7 @@
     $('#cu-plan-svg').innerHTML = r.svg;
     const objs = r.P.objects;
     const lines = [`<li><b>${num(d.panels)} panels</b>, ${num(d.kwp, 2)} kW in total</li>`];
+    if (battery()) lines.push(`<li>A <b>${num(battery().capacity, battery().capacity % 1 ? 1 : 0)} kWh battery</b>${battery().cost > 0 ? `, ${gbp(battery().cost)} installed` : ''}</li>`);
     d.groups.forEach(g => lines.push(`<li>${d.groups.length > 1 ? esc(g.label) + ': ' : ''}${num(g.panels)} panel${g.panels === 1 ? '' : 's'} facing <b>${compass(g.azimuth)}</b>, tilted ${num(g.tilt)}°${g.mount ? ' · ' + esc(g.mount.toLowerCase()) : ''}</li>`));
     if (objs.length) lines.push(`<li>Around them: ${objs.slice(0, 4).map(o => `${esc(o.label.split(' · ')[0].toLowerCase())} (${num(o.height, 1)} m)`).join(', ')}${objs.length > 4 ? ` and ${objs.length - 4} more` : ''}</li>`);
     else lines.push('<li>Nothing around the panels has been added that could shade them.</li>');
@@ -452,9 +449,51 @@
   function pause() { sim.playing = false; cancelAnimationFrame(sim.raf); const b = $('#cu-play'); if (b) b.textContent = 'Play'; }
 
   // ---------------------------------------------------------------- questions
+  // ---------------------------------------------------------------- the Ask box: on the My plan page ('cu') and in the panel beside the 3D view ('ap')
+  const ASK_PREFIXES = ['cu', 'ap'];
+  let chips = null;
+  const askMarkup = (p) => `
+        <div class="cu-log" id="${p}-log" aria-live="polite"></div>
+        <form class="cu-ask-form" id="${p}-ask-form"><input id="${p}-q" type="text" autocomplete="off" placeholder="e.g. What if I add a battery?" aria-label="Your question"><button class="btn primary" type="submit">Ask</button></form>
+        <div class="cu-chips" id="${p}-suggest"></div>
+        <p class="cu-small" id="${p}-ai-note" hidden>Questions about brands, prices and anything the built-in answers don’t cover go to an AI (Claude, by Anthropic) that searches the web. Your question and a summary of your plan are sent; not your name or address.</p>`;
+  async function copyHandoff(i) {
+    const x = log[i]; if (!x || !x.handoff) return;
+    const text = handoffText(x.handoff);
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+      const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+      try { ok = document.execCommand('copy'); } catch (e2) { ok = false; } ta.remove();
+    }
+    lastHandoff = text;
+    api.toast(ok ? 'Copied. Paste it into Claude, ChatGPT or another assistant that can search the web.' : 'Could not copy automatically. Select the question and copy it yourself.', ok ? 'ok' : 'err', 5000);
+  }
+  let lastHandoff = '';
+  function wireAsk(p) {
+    $(`#${p}-log`).addEventListener('click', (e) => { const b = e.target.closest('[data-handoff]'); if (b) copyHandoff(+b.dataset.handoff); });
+    $(`#${p}-ask-form`).addEventListener('submit', (e) => { e.preventDefault(); const inp = $(`#${p}-q`), q = inp.value.trim(); if (q) { inp.value = ''; ask(q); } });
+    $(`#${p}-ai-note`).hidden = !api.aiEndpoint();
+    suggest(chips || A.SUGGESTED.slice(0, 6));
+    renderLog();
+  }
+  /** The Ask panel beside the 3D view and the planner (on the My plan page, the page's own Ask card is used) */
+  function toggleAsk(force) {
+    const panel = $('#ask-panel'), open = force != null ? force : panel.hidden;
+    const btn = $('#rail button[data-ask]');
+    if (open && S.view === 'customer') { const c = $('#cu-ask'); if (c) { c.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => { const q = $('#cu-q'); if (q) q.focus(); }, 300); } return; }
+    panel.hidden = !open; if (btn) btn.setAttribute('aria-pressed', String(open));
+    if (!open) return;
+    if (!$('#ap-log')) { $('#ask-body').innerHTML = `<p class="ask-intro">Ask anything about your panels: what they make on any day, savings, shade, batteries and brands. Try a suggestion below.</p>${askMarkup('ap')}`; wireAsk('ap'); }
+    else { $('#ap-ai-note').hidden = !api.aiEndpoint(); renderLog(); }
+    setTimeout(() => { const q = $('#ap-q'); if (q) q.focus(); }, 60);
+  }
   function suggest(list) {
-    $('#cu-suggest').innerHTML = list.map(q => `<button type="button" class="chip">${esc(q)}</button>`).join('');
-    $$('#cu-suggest .chip').forEach(b => { b.onclick = () => ask(b.textContent); });
+    chips = list;
+    ASK_PREFIXES.forEach(p => {
+      const box = $(`#${p}-suggest`); if (!box) return;
+      box.innerHTML = list.map(q => `<button type="button" class="chip">${esc(q)}</button>`).join('');
+      $$(`#${p}-suggest .chip`).forEach(b => { b.onclick = () => ask(b.textContent); });
+    });
   }
   const table = (t) => `<div class="cu-table-wrap"><table class="cu-table"><thead><tr>${t.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, i) => `<tr${i === t.mark ? ' class="pick"' : ''}>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   /** A small, safe subset of Markdown for AI answers: paragraphs, bullet and numbered lists, bold. Links become plain text (sources are listed separately). */
@@ -475,14 +514,28 @@
   }
   const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
   function renderLog() {
-    $('#cu-log').innerHTML = log.map(x => {
+    const html = log.map(x => {
       if (x.q != null) return `<div class="cu-msg me">${esc(x.q)}</div>`;
       if (x.pending) return `<div class="cu-msg bot${x.ai ? ' ai' : ''}"><span class="spinner"></span> ${x.ai ? 'Searching the web for you…' : 'Working it out…'}</div>`;
       if (x.ai) return `<div class="cu-msg bot ai"><span class="cu-ai-badge">AI answer${x.sources && x.sources.length ? ' · from the web' : ''}</span>${mdLite(x.text)}${x.sources && x.sources.length ? `<div class="cu-sources"><span>Sources</span><ol>${x.sources.map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(s.title || host(s.url))}</a> <small>${esc(host(s.url))}</small></li>`).join('')}</ol></div>` : ''}<p class="cu-small">AI answers can be wrong. Check prices and products with an MCS-certified installer.</p></div>`;
       if (x.error) return `<div class="cu-msg bot"><p>${esc(x.text)}</p></div>`;
-      return `<div class="cu-msg bot"><p>${bold(x.text)}</p>${x.table ? table(x.table) : ''}${x.note ? `<p class="cu-small">${esc(x.note)}</p>` : ''}</div>`;
+      return `<div class="cu-msg bot"><p>${bold(x.text)}</p>${x.table ? table(x.table) : ''}${x.guide ? guideHtml(x.guide) : ''}${x.note ? `<p class="cu-small">${esc(x.note)}</p>` : ''}${x.handoff ? `<button class="link cu-handoff" type="button" data-handoff="${log.indexOf(x)}">Copy this question with your plan’s figures for your own AI assistant</button>` : ''}</div>`;
     }).join('');
-    const el = $('#cu-log'); el.scrollTop = el.scrollHeight;
+    ASK_PREFIXES.forEach(p => { const el = $(`#${p}-log`); if (el) { el.innerHTML = html; el.scrollTop = el.scrollHeight; } });
+  }
+  const TYPE_LABEL = { hybrid: 'battery with hybrid inverter', integrated: 'battery with built-in inverter', 'ac-coupled': 'add-on battery (own inverter)' };
+  const guideHtml = (g) => `<ul class="cu-guide">${g.items.map(b => `<li><a href="${esc(b.url)}" target="_blank" rel="noopener noreferrer nofollow"><b>${esc(b.brand)}</b></a> ${esc(b.products)}<br><span>${esc(TYPE_LABEL[b.type] || b.type)} · ${esc(b.sizes)}${b.inverter ? ' · ' + esc(b.inverter) : ''} · warranty ${esc(b.warranty)}${b.caveat ? ` · <i>${esc(b.caveat)}</i>` : ''}</span></li>`).join('')}</ul>`;
+  /** A self-contained question for the customer's own AI assistant: the plan's figures, no name or address */
+  function handoffText(q) {
+    const y = year(), d = planFacts(), a = metrics.a, st = storage(), b = battery();
+    const lines = [
+      `I am planning solar panels for my home in the UK. Figures from ARIEN's digital twin of my home:`,
+      `- ${d.panels} panels, ${num(d.kwp, 2)} kW${d.facing ? `, facing ${d.facing}` : ''}${d.tilt != null ? `, tilted ${d.tilt}°` : ''}`,
+      `- about ${num(y.kwh)} kWh a year; I would use ${num(y.selfShare * 100)}% of it at home${b ? ` (with a ${b.capacity} kWh battery)` : ''}`,
+      `- electricity ${num(a.importPrice, 1)}p per kWh to buy, ${num(a.exportPrice, 1)}p to sell; home use ${num(a.annualUse)} kWh a year`,
+      st && st.battery.best ? `- suggested battery about ${st.battery.best.capacity} kWh; inverter about ${st.inverter.best ? st.inverter.best.size : '?'} kW` : '',
+      '', `My question: ${q}`, '', 'Please search for current information, cite your sources, and keep it to plain English.'];
+    return lines.filter((l, i) => l || i > 4).join('\n');
   }
   /** What goes to the AI with a question: the site's figures, no name or address, position rounded to about 10 km */
   function aiContext() {
@@ -521,7 +574,7 @@
     return {
       now: Date.now(), offset: api.offsetAt(Date.now()), annualUse: a.annualUse, carbon: a.carbonFactor,
       prices: { importPrice: a.importPrice, exportPrice: a.exportPrice },
-      plan: d, year: year(), range: range ? { ...range, label: range.label } : null, storage: storage(),
+      plan: d, year: year(), range: range ? { ...range, label: range.label } : null, storage: storage(), products: root.ArienProducts || null,
       money: (r) => rangeValue(r),
       getRange: async (s, e) => { const r = await api.simulateRange(s, e); return { ...r, label: rangeLabel(s, e) }; },
       peakOf: (day) => day && day.peakAt && day.peakKw > 0.01 ? { at: hhmm(day.peakAt), kw: day.peakKw } : null,
@@ -540,23 +593,66 @@
     const a = r.hours.t0 + best.k * HR;
     return { from: hhmm(a), to: hhmm(a + 3 * HR), dayLabel: d.date === t ? 'today' : dayLong(d.date), kw: d.peakKw };
   }
+  /** The year's figures, worked out if this is the first question (e.g. asked from the 3D view) */
+  async function ensureMetrics() {
+    if (metrics && resultKey() === lastKey) return true;
+    if (!S.arrays.length) return false;
+    try { if (!(await api.ensureResults())) return false; } catch (e) { return false; }
+    metrics = root.ArienDashboard && root.ArienDashboard.metrics(); lastKey = resultKey();
+    return !!metrics;
+  }
+  let pendingPlay = false;
+  /** Change the plan from a typed request (like the Design kit) and say what changed */
+  function applyAction(act) {
+    const before = year(), fin = S.finance || (S.finance = {}), pct = (v) => num(v * 100) + '%', kwhs = (c) => num(c, c % 1 ? 1 : 0);
+    let lead;
+    if (act.type === 'battery-remove') {
+      if (!fin.battery) return { text: 'Your plan has no battery to take out.' };
+      delete fin.battery; lead = 'Took the battery out of your plan.';
+    } else if (act.type === 'battery-cost') {
+      if (!fin.battery) return { text: `There is no battery in your plan yet. Say “add a battery costing ${gbp(act.cost)}” to add one.`, chips: [`Add a battery costing ${gbp(act.cost)}`] };
+      fin.battery = { ...fin.battery, cost: act.cost }; lead = `Noted: the battery costs ${gbp(act.cost)} installed.`;
+    } else {
+      const st = storage(), cap = act.capacity || (st && st.battery.best ? st.battery.best.capacity : 5);
+      fin.battery = { capacity: cap, power: Math.min(5, Math.max(2.5, cap / 2)), efficiency: 0.9, cost: act.cost != null ? act.cost : (fin.battery && fin.battery.cost) || null };
+      lead = `Added a **${kwhs(cap)} kWh battery** to your plan${act.capacity ? '' : ' (the size that suits it best)'}.`;
+    }
+    api.saveSoon();
+    metrics = root.ArienDashboard.metrics(); lastKey = resultKey();
+    const y = year(), b = fin.battery;
+    let text = `${lead} You would use **${pct(y.selfShare)}** of your solar power at home (was ${pct(before.selfShare)}) and save about **${gbp(y.savings)} a year** (was ${gbp(before.savings)}).`;
+    let note = '';
+    if (b && b.cost > 0) text += y.payback ? ` With the battery’s ${gbp(b.cost)} included, the whole system pays for itself in about **${num(y.payback, 1)} years**.` : ` With the battery’s ${gbp(b.cost)} included, the system does not pay for itself within ${num(y.lifetime)} years.`;
+    else if (b) note = 'The payback does not include the battery’s price yet. Tell me what you were quoted, for example “the battery costs £3,500”.';
+    if (S.view === 'customer' && $('#cu-hero')) { hero(); plan(); if (range) results(); }
+    return { text, note, chips: b ? (b.cost > 0 ? ['Remove the battery', 'Which battery and inverter brands would suit me?'] : ['The battery costs £3,500', 'Remove the battery']) : ['Add a battery', 'What if I add a battery?'] };
+  }
   async function ask(q) {
-    if (!metrics) { toast('Your results are still being worked out.'); return; }
     log.push({ q }); const pending = { pending: true }; log.push(pending); renderLog();
+    if (!(await ensureMetrics())) {
+      Object.assign(pending, { pending: false, text: S.arrays.length ? 'I could not get your results just now. Please try again in a minute.' : 'There is no solar plan here yet. Open Design to place some panels, then ask again.' });
+      renderLog(); return;
+    }
     let r;
     try { r = await A.answer(q, askCtx()); } catch (e) { r = { text: 'Something went wrong working that out: ' + (e.message || e) }; }
+    if (r.action) { const out = applyAction(r.action); Object.assign(pending, { pending: false, text: out.text, note: out.note || '' }); renderLog(); suggest(out.chips || A.SUGGESTED.slice(0, 6)); return; }
     const aiOn = !!api.aiEndpoint();
     if (r.ai === 'general' && aiOn) { if (r.chips) suggest(A.SUGGESTED.slice(0, 6)); await aiAsk(q, pending); return; }
     let note = r.note || '';
-    if (r.ai === 'products' && !aiOn) note = [note, 'Live brand and price suggestions are not switched on for this site yet. An MCS-certified installer can recommend makes that fit these sizes.'].filter(Boolean).join(' ');
-    Object.assign(pending, { pending: false, text: r.text, note, table: r.table || null });
+    if (r.ai === 'products' && !aiOn && !r.guide) note = [note, 'Live brand and price suggestions are not switched on for this site yet. An MCS-certified installer can recommend makes that fit these sizes.'].filter(Boolean).join(' ');
+    Object.assign(pending, { pending: false, text: r.text, note, table: r.table || null, guide: r.guide || null, handoff: r.ai && !aiOn ? q : null });
     renderLog();
     if (r.chips) suggest(r.chips);
     if (r.ai === 'products' && aiOn) { const more = {}; log.push(more); await aiAsk(q, more, r.text.replace(/\*\*/g, '')); }
-    if (r.range && sel && !(r.range.start === sel.start && r.range.end === sel.end)) {
-      try { await setRange(r.range.start, r.range.end); } catch (e) { /* shown in the dates card */ }
+    const onPage = S.view === 'customer' && $('#cu-from');
+    if (r.range && !(sel && r.range.start === sel.start && r.range.end === sel.end)) {
+      if (onPage) { try { await setRange(r.range.start, r.range.end); } catch (e) { /* shown in the dates card */ } }
+      else sel = { start: r.range.start, end: r.range.end }; // My plan opens on these dates
     }
-    if (r.show && range) { $('#cu-sun').scrollIntoView({ behavior: 'smooth', block: 'start' }); play(); }
+    if (r.show) {
+      if (onPage && range) { $('#cu-sun').scrollIntoView({ behavior: 'smooth', block: 'start' }); play(); }
+      else { pendingPlay = true; api.setView('customer'); }
+    }
   }
 
   function how() {
@@ -602,6 +698,7 @@
     shell(); hero(); plan(); how(); renderLog();
     const r = sel || (() => { const p = preset('next7'); return { start: p[0], end: p[1] }; })();
     try { await setRange(r.start, r.end, { day: range && range.days[sim.day] ? range.days[sim.day].date : null }); how(); } catch (e) { /* shown in the card */ }
+    if (pendingPlay && range && my === token) { pendingPlay = false; $('#cu-sun').scrollIntoView({ behavior: 'smooth', block: 'start' }); play(); }
     $('#cu-foot-text').textContent = 'Estimates from ARIEN’s digital twin of your site. Weather data: Open-Meteo.com (CC BY 4.0).';
   }
   const resultKey = () => [S.yieldRes && S.yieldRes.at, S.yieldRes && S.yieldRes.stale, S.forecastRes && S.forecastRes.at, S.forecastRes && S.forecastRes.stale, S.arrays.length, api.designGen()].join('|');
@@ -614,12 +711,16 @@
       $('#cu-dev').onclick = () => api.goDev();
       $('#cu-site-pick').onchange = (e) => { const id = e.target.value; if (id) api.openSite(id, 'customer', header); };
       window.addEventListener('resize', () => { if (S.view === 'customer') draw(true); });
+      $('#ask-close').onclick = () => toggleAsk(false);
     },
+    toggleAsk: (force) => toggleAsk(force),
+    /** The app changed view: on the My plan page its own Ask card replaces the panel */
+    viewChanged(v) { if (v === 'customer' && !$('#ask-panel').hidden) toggleAsk(false); if (v !== 'customer') pause(); },
     show() { return show(); },
     /** Results changed while the view is open (design edited elsewhere, a new forecast): redraw */
     refresh() { if (!S || S.view !== 'customer' || busy) return; if (resultKey() !== lastKey) show(); },
     // for tests
     _state: () => ({ range, sel, sim: { day: sim.day, t: sim.t, playing: sim.playing }, metrics: !!metrics, log: log.slice() }),
-    _ask: (q) => ask(q), _setRange: (a, b) => setRange(a, b), _simShow: (i) => simShow(i), _year: () => year()
+    _ask: (q) => ask(q), _handoff: () => lastHandoff, _setRange: (a, b) => setRange(a, b), _simShow: (i) => simShow(i), _year: () => year()
   };
 })(typeof window !== 'undefined' ? window : globalThis);

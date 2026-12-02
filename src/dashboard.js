@@ -41,7 +41,7 @@
     const h = y.hourly, starts = h.times.map(t => t - 3600000);
     const load = F.loadProfile(starts, a.annualUse, h.utcOffset);
     const pvAc = h.kwh.map(v => v * (1 - a.systemLosses / 100));
-    const sc = F.selfConsumption(pvAc, load, S.battery || null);
+    const sc = F.selfConsumption(pvAc, load, (S.finance && S.finance.battery) || S.battery || null);
     const scBatt = F.selfConsumption(pvAc, load, { capacity: 5, power: 2.5, efficiency: 0.9 });
     const cf = F.cashflow({ kwp, annualDcKWh: y.total, selfUseShare: sc.selfUseShare, assumptions: S.finance });
     const y1 = cf.years[0], life = cf.totals(cf.lifetime);
@@ -96,7 +96,7 @@
       ${kpi('CO₂ reduction', num(y1.generation * a.carbonFactor), 'kg a year', `About ${num(m.life.co2 / 1000, 1)} t over ${m.cf.lifetime} years at today's grid intensity (${a.carbonFactor} kg/kWh)`)}
       ${kpi('Estimated payback', m.cf.payback != null ? num(m.cf.payback, 1) : `> ${m.cf.years.length}`, 'years', `Installed cost ${money(m.cf.capex)} (${money(m.cf.costPerKwp)}/kWp, 0% VAT)`)}
       ${kpi('Lifetime return', pct(m.life.roi), '', `${money(m.life.net)} net over ${m.cf.lifetime} years, after the installed cost, inverter replacement and upkeep`)}
-      ${kpi('Battery storage', 'None', '', `Battery and inverter design is coming next. Preview: a 5 kWh battery would raise the share of solar used at home from ${pct(m.sc.selfUseShare)} to ${pct(m.scBatt.selfUseShare)}, worth about ${money(extraBatt)} more a year (battery cost not included).`, 'muted')}
+      ${S.finance && S.finance.battery ? kpi('Battery storage', `${S.finance.battery.capacity} kWh`, '', `Added in the plan${S.finance.battery.cost > 0 ? `, £${Math.round(S.finance.battery.cost).toLocaleString('en-GB')} installed (in the system cost)` : '; its price is not in the system cost yet'}. Share of solar used at home: ${pct(m.sc.selfUseShare)}.`) : kpi('Battery storage', 'None', '', `Battery and inverter design is coming next. Preview: a 5 kWh battery would raise the share of solar used at home from ${pct(m.sc.selfUseShare)} to ${pct(m.scBatt.selfUseShare)}, worth about ${money(extraBatt)} more a year (battery cost not included).`, 'muted')}
     </div>`;
   }
   const compassWord = (az) => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(((az % 360) + 360) % 360 / 45) % 8];

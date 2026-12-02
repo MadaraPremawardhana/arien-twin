@@ -4,11 +4,15 @@ Browser digital twin of rooftop PV for [ARIEN](https://arien.base44.app/): a Ces
 
 **Live site:** https://madarapremawardhana.github.io/arien-twin/ (planner: `…/#design`, dashboard: `…/#dashboard`)
 
-## Customer and Developer modes
+## User and Developer modes
 
-The twin has two faces. **Alt+M** switches between them anywhere in the app (also the *Customer* button at the bottom of the developer rail, and *Developer view* at the foot of the customer page).
+The twin has two modes. **Alt+M** switches between them anywhere in the app; so does the switch at the bottom of the rail (*User mode* / *Dev mode*). Both start on **Home**, the 3D twin. Each view has a counterpart: the developer Dashboard and the user's My plan swap when the mode changes; Home and Design stay. (In the code, user mode is `state.mode === 'customer'`.)
 
-- **Customer mode** is for homeowners: no models, panels or settings, just plain language.
+- **User mode** is the same twin for homeowners, with the technical parts hidden.
+  - **Rail:** Home, Design, My plan, Ask, and the mode switch. The developer panels (Site, Weather, Arrays, Objects, Models, Shading, Meta, World) and the developer Dashboard are hidden, and their keys (1–8, T, D) do nothing.
+  - **Home (3D):** the power readout says "Your panels now" with the energy made so far and the weather in words (no model name, irradiance or cell temperature). Only the Visuals button is shown; Forecast, Est. yield, Traces, Analysis and Fast-forward are developer-only. Play, the speeds and the timeline work as before. Objects and arrays cannot be dragged or edited; clicking one shows a short card (panels, kW, facing and tilt, panel model; or an object's height), with a pointer to Design for changes.
+  - **Ask** opens beside the 3D view or the planner, and is the same conversation as the Ask card on My plan.
+- **My plan** (the overview page):
   - **Overview**: one sentence on what the plan makes and saves, then four figures (kWh a year and its share of a typical home's use, £ saved a year split into bill savings and export income, payback with the 25-year gain, tonnes of CO₂ avoided), with the prices and installed cost they rest on.
   - **Your plan from above**: every panel, roof zone and object to scale (north arrow, scale bar), with a list in words (panels, facing, tilt, mounting, what is around them and how tall).
   - **Pick any dates** from 1950 up to three years ahead, up to 12 months at a time, with quick choices (today, next/last 7 days, this/last month, last/next 12 months). Power is worked out hour by hour from: the **7-day forecast** for the coming week; **recorded weather** for the past (the last 12 months' ERA5 run already made for the yield, ERA5 fetched for older dates, Open-Meteo's archived forecasts for the last few days ERA5 has not published yet); and for dates beyond the forecast, **typical weather**: the same dates in the last 12 months, labelled as a guide, not a forecast. The result gives kWh and its value (matched hour by hour against a typical home's use and priced at the import and export rates), day tiles with a weather word for up to 14 days, daily bars up to 62 days and monthly bars beyond (click a month to open it).
@@ -17,9 +21,20 @@ The twin has two faces. **Alt+M** switches between them anywhere in the app (als
   - **Batteries and inverters** are answered from the site's own year of hourly results (`batteryOptions` and `inverterOptions` in `src/finance.js`). For 2.5, 5, 7.5, 10 and 13.5 kWh it gives the share of solar used at home, the extra value a year (power moved from export to own use at the price gap) and the installed price at which the battery pays back over 10 years; it recommends the largest size whose last step still adds at least a quarter as much per kWh as the first. The inverter is the smallest standard size losing under 1% of the year to clipping, with at most 1.3 kW of panels per kW; the answer says whether it is within G98 (3.68 kW per phase: fit, then notify within 28 days) or needs a G99 application first.
   - **AI answers with web sources** (optional): questions about brands, products and prices, and anything the rules don't understand, go to the ARIEN Ask service (`tools/ask-worker/`, a Cloudflare Worker that calls Claude with its web search tool and keeps the API key). It receives the question, the last three questions and answers, and the site's figures (plan, yearly results, prices, battery and inverter sizing, position rounded to about 10 km; no name or address), and returns an answer with the pages it cited. Answers are shown as text with a short list of source links and a note that AI can be wrong. Set the service's address in Developer mode → World → Site settings for visitors → **AI answers service** (*Try it here* for this browser only, *Publish* for visitors). Without it, brand questions get the sizes and a note that live suggestions are not switched on. Setup and costs: `tools/ask-worker/README.md` (about $0.08 a question on Claude Sonnet 5.5, $0.03 on Haiku 5.5, mostly web searches).
   - **How this is worked out** (folded away) names the weather sources, model, number of traced cells, losses and prices for those who want them.
-  - Customers can still open the planner (*Change my design*) or the 3D twin (*See it in 3D*); a **← My solar plan** button at the top brings them back.
-- **Developer mode** is the full studio, unchanged.
-- **Which mode opens:** the last one chosen in this browser; otherwise Customer mode on the live site and Developer mode for a copy opened from a file. `?mode=dev` or `?mode=customer` in the address overrides for that visit; `#setup` and `#admin` open in Developer mode.
+  - The rail stays beside My plan, Design and Home, so every view is one click away.
+- **Developer mode** is the full studio. Opening a developer panel from the Dashboard or the planner now returns to the 3D view first, so the panel is not hidden behind them.
+- **Which mode opens:** the last one chosen in this browser; otherwise User mode on the live site and Developer mode for a copy opened from a file. `?mode=dev` or `?mode=customer` in the address overrides for that visit; `#setup` and `#admin` open in Developer mode.
+
+### How Ask brings in AI (five ways, cheapest first)
+
+Like the Design kit, Ask understands typed requests in the browser and acts on the plan; no AI service is needed for any of the first three.
+
+1. **Rules and the site's own results** (`src/ask.js`): dates, savings, payback, shade, battery and inverter sizing.
+2. **Requests that change the plan**, like the Design kit's: "add a 5 kWh battery" (or "add a battery" for the recommended size), "the battery costs £3,500", "remove the battery". The battery goes into the plan's finance (`state.finance.battery`, saved with the site): self-use, savings and the dashboard include it, and its price is added to the system cost once given. Until then, payback answers and the payback tile say the battery's price is not included. "What if…" and "should I…" stay questions.
+3. **The product guide** (`src/products.js`): ten brands of home batteries and hybrid inverters fitted by UK installers (AlphaESS, Enphase, Fox ESS, GivEnergy, Huawei, myenergi, Sigenergy, SolarEdge, SolaX, Tesla), each with its type, sizes, inverter, warranty, a link to the maker's page and any caveat, checked 2 Dec 2026. Brand questions list those that fit the recommended battery (a size, or a stack of up to six modules, within 0.8–2×), alphabetically, with the Energy Saving Trust's cost range and the advice to get three MCS-certified quotes. No product prices. Refresh by re-checking the links and updating `checked`.
+4. **Hand-off to the customer's own AI assistant:** when no AI service is set, brand, price and unrecognised questions offer "Copy this question with your plan's figures": a ready-made question (panels, kW, yearly kWh, self-use, prices, suggested sizes; no name or address) to paste into Claude, ChatGPT or similar. Copying rather than a link, because pre-filled links are not documented for claude.ai on the web and have changed behaviour on chatgpt.com.
+5. **The ARIEN Ask service** (optional, paid per question): see below.
+
 
 **Web app around it** (landing pages, accounts, a twin per user): https://madarapremawardhana.github.io/arien-twin/web/ — source and notes in [`web/`](web/README.md).
 
@@ -253,7 +268,8 @@ src/finance.js     household profile, self-consumption (battery-ready), cash flo
 src/charts.js      shared Chart.js styling
 src/dashboard.js   Dashboard tab
 src/customer.js    Customer mode: overview, plan from above, any dates, sun simulation, questions
-src/ask.js         plain-English questions: dates, topics and answers from the site's results (no DOM)
+src/ask.js         plain-English questions: dates, topics, plan changes and answers from the site's results (no DOM)
+src/products.js    product guide: UK home batteries and hybrid inverters, with sources (checked 2 Dec 2026)
 tools/ask-worker/  optional AI answers service (Cloudflare Worker calling Claude with web search); README has setup and costs
 src/report.js      PDF site report (jsPDF, loaded on first use)
 src/models.js      object models (trees, hedges, walls, chimneys, buildings, drawn buildings, poles) at 3 levels of detail, exported as glTF

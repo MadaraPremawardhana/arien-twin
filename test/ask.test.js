@@ -173,6 +173,41 @@ const ctx = {
   ok(r.ai === 'general' && r.fallback, 'anything else can go to the AI');
   r = await A.answer('What if I add a battery?', { ...sctx, storage: { ...storage, battery: { ...storage.battery, best: null } } });
   ok(/add little/.test(r.text), 'no battery worth it: ' + r.text);
+  // requests that change the plan
+  const act = (q) => JSON.stringify(A.parseAction(q));
+  eq(act('Add a 5 kWh battery'), JSON.stringify({ type: 'battery-add', capacity: 5, cost: null }), 'add with a size');
+  eq(act('please add a battery to my plan'), JSON.stringify({ type: 'battery-add', capacity: null, cost: null }), 'add without a size');
+  eq(act('Add a 9.5kWh battery costing £4,200'), JSON.stringify({ type: 'battery-add', capacity: 9.5, cost: 4200 }), 'add with a size and price');
+  eq(act('the battery costs £3.5k'), JSON.stringify({ type: 'battery-cost', cost: 3500 }), 'price in thousands');
+  eq(act('I was quoted 4000 pounds for the battery'), JSON.stringify({ type: 'battery-cost', cost: 4000 }), 'price in words');
+  eq(act('remove the battery'), JSON.stringify({ type: 'battery-remove' }), 'remove');
+  eq(act('What if I add a battery?'), 'null', '“what if” stays a question');
+  eq(act('Should I add a 5 kWh battery?'), 'null', '“should I” stays a question');
+  eq(act('How much does a battery cost?'), 'null', 'a price question is not a price');
+  eq(act('Add a 500 kWh battery'), 'null', 'an impossible size is ignored');
+  eq(act('add 10 panels'), 'null', 'not a battery');
+  r = await A.answer('Add a 5 kWh battery', sctx);
+  ok(r.intent === 'action' && r.action.type === 'battery-add' && r.action.capacity === 5, 'answer passes the change to the page');
+  r = await A.answer('Add a 5 kWh battery', { ...sctx, plan: { panels: 0 } });
+  ok(!r.action && /no solar plan/.test(r.text), 'no plan: no change');
+  // the built-in product guide
+  const products = { checked: '2026-12-02', checkedLabel: 'December 2026', cost: { text: '£X–£Y', source: 'Test source', date: '2026' },
+    brands: [
+      { brand: 'Zeta', products: 'Z1', type: 'hybrid', capacity_options: [5, 10], url: 'https://zeta.example' },
+      { brand: 'Alpha', products: 'A1', type: 'integrated', capacity_options: [13.5], url: 'https://alpha.example' },
+      { brand: 'Mod', products: 'M', type: 'hybrid', modular: true, capacity_options: [3], url: 'https://mod.example' },
+      { brand: 'Tiny', products: 'T', type: 'ac-coupled', capacity_options: [2.5], url: 'https://tiny.example' }] };
+  r = await A.answer('Can you recommend several consumer brands for inverter and batteries?', { ...sctx, products });
+  ok(r.guide && r.guide.items.map(b => b.brand).join() === 'Mod,Zeta', 'guide: sizes that fit 5 kWh, alphabetical: ' + (r.guide && r.guide.items.map(b => b.brand)));
+  ok(/alphabetical order/.test(r.text) && /December 2026/.test(r.note) && /£X–£Y/.test(r.note) && /MCS-certified/.test(r.note), 'guide wording: ' + r.note);
+  ok(r.ai === 'products', 'the AI can still add to it when switched on');
+  ok(A.productGuide(products, null, true).items.every(b => b.type !== 'ac-coupled'), 'inverter question: no add-on batteries');
+  ok(A.productGuide(products, 13.5, false).items.map(b => b.brand).join() === 'Alpha,Mod', 'a bigger battery: other products');
+  const real = require('../src/products.js');
+  const g5 = A.productGuide(real, 5, false).items.map(b => b.brand);
+  ok(g5.length >= 5 && g5.length <= 10 && !g5.includes('Tesla') && g5.includes('myenergi') && g5.join() === g5.slice().sort((a, b) => a.localeCompare(b)).join(), 'real guide for 5 kWh: ' + g5);
+  ok(A.productGuide(real, 13.5, false).items.some(b => b.brand === 'Tesla'), 'real guide for 13.5 kWh includes Powerwall');
+  ok(real.brands.every(b => /^https:\/\//.test(b.url) && b.sizes && b.warranty && b.type), 'every product has a link, sizes, warranty and type');
   console.log(`ask: ${passes} passed, ${fails} failed`);
   process.exit(fails ? 1 : 0);
 })();

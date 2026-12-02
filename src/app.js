@@ -588,7 +588,7 @@
   function setupInput() {
     handler = new Cesium.ScreenSpaceEventHandler(scene.canvas);
     handler.setInputAction((e) => {
-      if (state.placing) return;
+      if (state.placing || isUser()) return;
       const hit = pickItem(e.position);
       if (hit && state.sel && hit.item.id === state.sel.id) {
         const xy = rayToPlane(e.position, hit.item.z);
@@ -627,6 +627,7 @@
       if (drag.justDragged) return;
       if (state.placing) { placeAt(e.position); return; }
       const hit = pickItem(e.position);
+      if (isUser()) { userInfo(hit); return; }
       if (hit) select(hit.kind, hit.item.id, true); else select(null);
     }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
   }
@@ -860,14 +861,41 @@
     return location.protocol === 'file:' ? 'dev' : 'customer';
   }
   function applyMode(m) { document.body.classList.toggle('mode-customer', m === 'customer'); document.body.classList.toggle('mode-dev', m === 'dev'); }
+  /** User mode: the same twin with the technical panels and readouts hidden. Each view has a counterpart in the other mode */
   function setUiMode(m, silent) {
     if (m !== 'dev' && m !== 'customer') return;
     state.mode = m; applyMode(m);
     try { localStorage.setItem('arien-twin-mode', m); } catch (e) { /* storage blocked */ }
     if (!$('#boot').classList.contains('gone')) return; // the view follows once the app is up
-    if (m === 'customer') { if (state.placing) stopPlacing(); closeDrawer(); setView('customer'); }
-    else if (state.view === 'customer') setView(state.devView || 'twin');
-    if (!silent) toast(m === 'customer' ? 'Customer view. Press Alt+M for the developer view.' : 'Developer view. Press Alt+M for the customer view.', 'info', 2600);
+    if (m === 'customer') {
+      if (state.placing) stopPlacing(); closeDrawer(); toggleDash(false); if (state.sel) select(null);
+      if (state.view === 'dashboard') setView('customer');
+    } else {
+      userInfo(null); if (window.ArienCustomer) ArienCustomer.toggleAsk(false);
+      if (state.view === 'customer') setView('dashboard');
+    }
+    simulateNow();
+    if (!silent) toast(m === 'customer' ? 'User view: the essentials only. Alt+M or the Developer button switches back.' : 'Developer view: every panel and setting. Alt+M or User view switches back.', 'info', 3000);
+  }
+  const isUser = () => state.mode === 'customer';
+  /** User mode: a plain-language card for whatever was clicked in the 3D view (null hides it) */
+  function userInfo(hit) {
+    const el = $('#u-info'); if (!el) return;
+    if (!hit) { el.hidden = true; return; }
+    const it = hit.item, compassName = (deg) => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round((((deg % 360) + 360) % 360) / 45) % 8];
+    let title, lines;
+    if (hit.kind === 'array') {
+      const n = it.rows * it.cols, kw = PN.arrayKwp(it), m = PN.byId(it.panelModel);
+      title = it.name;
+      lines = [`${n} panel${n === 1 ? '' : 's'}, ${kw.toFixed(2)} kW`, `Facing ${compassName(it.azimuth)}, tilted ${Math.round(it.tilt)}°`, m ? `${m.maker} ${m.name} (${m.wp} W)` : ''].filter(Boolean);
+    } else {
+      const T = PH.OBJECT_TYPES[it.type] || {};
+      title = PH.objectLabel(it).split(' · ')[0];
+      lines = [`${it.dims.height.toFixed(1)} m tall`, T.category === 'foliage' ? 'Leaves let some light through; the twin counts that.' : 'Its shadow is traced onto your panels hour by hour.'];
+    }
+    $('#u-info-title').textContent = title;
+    $('#u-info-body').innerHTML = lines.map(l => `<p>${escapeHtml(l)}</p>`).join('');
+    el.hidden = false;
   }
   const toggleMode = () => setUiMode(state.mode === 'customer' ? 'dev' : 'customer');
 
@@ -876,6 +904,12 @@
     if (inputTarget(e)) { if (e.key === 'Escape') e.target.blur(); return; }
     if (!viewer || !$('#boot').classList.contains('gone') || state.view !== 'twin') return;
     const k = e.key;
+    if (isUser()) { // only playback and visuals: no editing or developer panels
+      if (k === ' ') { e.preventDefault(); togglePlay(); }
+      else if (k === 'Escape') { userInfo(null); if (window.ArienCustomer) ArienCustomer.toggleAsk(false); }
+      else if (k === 'v' || k === 'V') toggleVisuals();
+      return;
+    }
     if (k === 't' || k === 'T') { setTraces(!state.shade.showTraces); return; }
     if (state.placing && state.placing.kind === 'outline') {
       if (k === 'Enter') { e.preventDefault(); finishOutline(); return; }
@@ -1468,9 +1502,14 @@ void main() {
   function renderHud(w, res) {
     $('#hud-kw').textContent = res.kw >= 100 ? res.kw.toFixed(0) : res.kw.toFixed(2);
     const label = state.live === 'seasonal' ? `Seasonal→${modelShort(res.key)}` : modelShort(res.key);
-    $('#hud-sub').textContent = `${label} · ${fmt(res.poa, 0)} W/m² · cell ${fmt(res.tcell, 1)} °C · ${fmt(state.sim.energyWh / 1000, 2)} kWh`;
     const desc = WX.describe(w.code, w.cloudPct);
-    $('#hud-wx').innerHTML = `<b>${desc}</b> · ${fmt(w.temp, 1)} °C · ${fmt(w.wind, 1)} m/s ${compass(w.windDir)} · ${fmt(w.cloudPct, 0)}% cloud`;
+    if (isUser()) {
+      $('#hud-sub').textContent = `${fmt(state.sim.energyWh / 1000, state.sim.energyWh < 10000 ? 2 : 1)} kWh made so far`;
+      $('#hud-wx').innerHTML = `<b>${desc}</b> · ${fmt(w.temp, 0)} °C · ${fmt(w.cloudPct, 0)}% cloud`;
+    } else {
+      $('#hud-sub').textContent = `${label} · ${fmt(res.poa, 0)} W/m² · cell ${fmt(res.tcell, 1)} °C · ${fmt(state.sim.energyWh / 1000, 2)} kWh`;
+      $('#hud-wx').innerHTML = `<b>${desc}</b> · ${fmt(w.temp, 1)} °C · ${fmt(w.wind, 1)} m/s ${compass(w.windDir)} · ${fmt(w.cloudPct, 0)}% cloud`;
+    }
     $('#t-clock').textContent = `${fmtTime(w.t)} ${tzLabel()}`;
   }
   function renderOverview(w) {
@@ -1648,6 +1687,7 @@ void main() {
   // ------------------------------------------------------------------ UI: drawers and panes
   const PANE_TITLES = { site: 'Site', time: 'Weather period', panels: 'Solar arrays', objects: 'Objects', models: 'Irradiance models', shading: 'Shading', meta: 'Meta-learning', world: '3D world', admin: 'Site settings' };
   function openDrawer(name) {
+    if (isUser()) return; // developer panels only
     $('#drawer').hidden = false;
     $('#drawer-title').textContent = PANE_TITLES[name];
     $$('[data-pane]').forEach(s => { s.hidden = s.dataset.pane !== name; });
@@ -2549,6 +2589,8 @@ void main() {
     state.view = v;
     if (state.account && bridge.notify) bridge.notify('view', { view: v });
     if (v !== 'customer') state.devView = v;
+    if (v !== 'twin') userInfo(null);
+    if (window.ArienCustomer) ArienCustomer.viewChanged(v);
     const flat = v === 'design' || v === 'dashboard' || v === 'customer';
     document.body.classList.toggle('view-customer', v === 'customer');
     $('#customer').hidden = v !== 'customer';
@@ -2751,13 +2793,14 @@ void main() {
   function wire() {
     $('#rail').addEventListener('click', (e) => {
       if (e.target.closest('button[data-mode]')) { setUiMode(e.target.closest('button[data-mode]').dataset.mode); return; }
+      if (e.target.closest('button[data-ask]')) { if (window.ArienCustomer) ArienCustomer.toggleAsk(); return; }
       const v = e.target.closest('button[data-view]');
       if (v) { setView(state.view === v.dataset.view ? 'twin' : v.dataset.view); return; }
       const b = e.target.closest('button[data-panel]'); if (!b) return;
-      if (state.view === 'design') setView('twin');
+      if (state.view !== 'twin') setView('twin'); // the panels sit beside the 3D view
       if (state.openPane === b.dataset.panel && !$('#drawer').hidden) closeDrawer(); else openDrawer(b.dataset.panel);
     });
-    $('#cu-back').addEventListener('click', () => setUiMode('customer', true));
+    $('#u-info-close').addEventListener('click', () => userInfo(null));
     $('#btn-forecast').addEventListener('click', async () => { if (await runForecastUi()) toggleDash(true); });
     $('#btn-yield').addEventListener('click', async () => { toggleDash(true); await runYieldUi(); });
     $('#site-save').addEventListener('click', () => saveNamedSite($('#site-name').value));
@@ -3186,7 +3229,7 @@ void main() {
     if (window.ArienDashboard) ArienDashboard.init(dashboardApi());
     if (window.ArienCustomer) ArienCustomer.init(customerApi());
     applyMode(state.mode);
-    whenBooted(() => { if (state.mode === 'customer' && state.view === 'twin' && !/^#(design|dashboard|admin)$/.test(location.hash)) setView('customer'); });
+    whenBooted(() => { if (state.mode === 'customer' && state.view === 'dashboard') setView('customer'); });
     renderSavedSites(); renderResults();
     if (location.hash === '#design' || location.hash === '#dashboard') { const v = location.hash.slice(1); const iv = setInterval(() => { if ($('#boot').classList.contains('gone')) { clearInterval(iv); setView(v); } }, 300); }
     window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v === 'design' || v === 'dashboard') whenBooted(() => setView(v)); });

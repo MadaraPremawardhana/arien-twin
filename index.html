@@ -567,17 +567,31 @@ button.day-chip:focus-visible { outline: 2px solid var(--sun); outline-offset: 2
 
 /* ===================================================================== Customer mode
    The plain-language view for homeowners. Developer controls (rail, drawers) are hidden; Alt+M switches. */
-body.mode-customer { --rail: 0px; }
-body.mode-customer #rail { display: none !important; }
-#cu-back { display: none; }
-body.mode-customer:not(.view-customer) #cu-back { display: inline-flex; }
-body:has(#boot:not(.gone)) #cu-back { display: none !important; }
-#cu-back { position: absolute; z-index: 40; top: max(10px, env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); align-items: center; gap: 6px; padding: 8px 16px; border-radius: 999px;
-  border: 1px solid var(--sun); background: rgba(16, 26, 33, 0.94); color: var(--sun); font: 600 13px var(--f-body); cursor: pointer; box-shadow: var(--shadow); }
-#cu-back:hover { background: rgba(243, 178, 60, 0.16); }
+/* which controls each mode shows */
+body.mode-customer .dev-only { display: none !important; }
+body:not(.mode-customer) .user-only { display: none !important; }
+#rail .mode-switch { border: 1px dashed var(--line-strong); border-radius: 10px; }
+#rail .mode-switch span { font-size: 9.5px; }
+/* user mode: what was clicked in 3D */
+#u-info { position: absolute; z-index: 22; top: max(12px, env(safe-area-inset-top, 0px)); left: calc(var(--rail) + 12px); width: min(300px, calc(100% - var(--rail) - 24px)); padding: 12px 14px; border-radius: 12px; background: rgba(15, 24, 31, 0.95); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 13.5px; }
+#u-info[hidden] { display: none; }
+#u-info header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+#u-info h3 { margin: 0 0 4px; font: 600 16px/1.2 var(--f-display); letter-spacing: 0.03em; }
+#u-info p { margin: 2px 0; color: var(--fg); line-height: 1.4; }
+#u-info .u-info-foot { margin-top: 8px; color: var(--muted); font-size: 12px; }
+/* the Ask panel beside the 3D view and the planner */
+#ask-panel { position: absolute; z-index: 24; top: max(10px, env(safe-area-inset-top, 0px)); bottom: calc(var(--timebar) + 10px); right: max(10px, env(safe-area-inset-right, 0px)); width: min(420px, calc(100% - var(--rail) - 20px));
+  display: flex; flex-direction: column; background: #0f181f; border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+#ask-panel[hidden] { display: none; }
+body.view-flat #ask-panel { bottom: 10px; }
+#ask-panel .ask-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; }
+#ask-panel .cu-log { flex: 1; max-height: none; min-height: 60px; }
+#ask-panel .cu-log:empty { display: flex; }
+#ask-panel .cu-msg { max-width: 94%; }
+#ask-panel .ask-intro { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
 body.view-flat.view-customer #toasts { bottom: 24px; }
 
-#customer { position: absolute; inset: 0; z-index: 18; display: flex; flex-direction: column; background:
+#customer { position: absolute; top: 0; bottom: 0; right: 0; left: var(--rail); z-index: 18; display: flex; flex-direction: column; background:
   radial-gradient(1200px 520px at 85% -10%, rgba(243, 178, 60, 0.10), transparent 60%), radial-gradient(900px 600px at -10% 110%, rgba(108, 195, 232, 0.07), transparent 60%), var(--ground); }
 #customer[hidden] { display: none; }
 .cu-head { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 14px max(22px, calc((100% - 1180px) / 2)) 12px; border-bottom: 1px solid var(--line); background: rgba(12, 20, 26, 0.7); }
@@ -709,6 +723,7 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
   .cu-row, .cu-sim { grid-template-columns: minmax(0, 1fr); }
   .cu-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@media (max-width: 760px) { #customer { left: 0; bottom: calc(58px + env(safe-area-inset-bottom, 0px)); } #ask-panel { left: 8px; right: 8px; width: auto; bottom: calc(58px + env(safe-area-inset-bottom, 0px) + 8px); } #u-info { left: 8px; } }
 @media (max-width: 560px) {
   .cu-head { padding: 10px 16px; gap: 10px; } .cu-logo { display: none; }
   .cu-body { padding: 14px 12px 6px; gap: 12px; } .cu-card { padding: 14px; border-radius: 12px; }
@@ -732,6 +747,10 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
 .cu-sources ol { margin: 2px 0 0; padding-left: 18px; }
 .cu-sources a { color: var(--sky); text-decoration: none; overflow-wrap: anywhere; } .cu-sources a:hover { text-decoration: underline; }
 .cu-sources small { color: var(--dim); }
+.cu-guide { margin: 6px 0 4px; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.cu-guide a { color: var(--sky); text-decoration: none; } .cu-guide a:hover { text-decoration: underline; }
+.cu-guide span { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.cu-handoff { display: inline-block; margin-top: 6px; font-size: 12.5px; text-align: left; }
 </style>
 </head>
 <body>
@@ -751,6 +770,10 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
     <symbol id="i-fwd" viewBox="0 0 24 24"><path d="M13 6l6 6-6 6M5 6l6 6-6 6"/></symbol>
     <symbol id="i-start" viewBox="0 0 24 24"><path d="M6 5v14M18 6l-8 6 8 6z"/></symbol>
     <symbol id="i-run" viewBox="0 0 24 24"><path d="M4 18l5-6-5-6M11 18l5-6-5-6M18 6v12"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11.2L12 4l8.5 7.2"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/></symbol>
+    <symbol id="i-ask" viewBox="0 0 24 24"><path d="M4.5 5.5h15v10h-8l-4.5 4v-4h-2.5z"/><path d="M9.6 8.9a2.4 2.4 0 1 1 3.3 2.2c-.6.3-.9.7-.9 1.3"/><path d="M12 14.2v.1"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></symbol>
+    <symbol id="i-dev" viewBox="0 0 24 24"><path d="M8.5 8L4 12l4.5 4M15.5 8L20 12l-4.5 4M13.5 6l-3 12"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><path d="M7 15l4-5 3 3 5-7"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
@@ -777,19 +800,23 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
 
   <nav id="rail" aria-label="Panels">
     <a class="brand" title="ARIEN — physics-based solar forecasting"><img src="data:image/png;base64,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" alt="ARIEN" width="52" height="11"></a>
+    <button data-view="twin" title="Home: your 3D twin" aria-pressed="true"><svg><use href="#i-home"/></svg><span>Home</span></button>
     <button data-view="design" title="Design planner (0)" aria-pressed="false"><svg><use href="#i-design"/></svg><span>Design</span></button>
-    <span class="rail-sep"></span>
-    <button data-panel="site" title="Location (1)"><svg><use href="#i-site"/></svg><span>Site</span></button>
-    <button data-panel="time" title="Weather period (2)"><svg><use href="#i-time"/></svg><span>Weather</span></button>
-    <button data-panel="panels" title="Solar arrays (3)"><svg><use href="#i-panels"/></svg><span>Arrays</span></button>
-    <button data-panel="objects" title="Objects (4)"><svg><use href="#i-objects"/></svg><span>Objects</span></button>
-    <button data-panel="models" title="Irradiance models (5)"><svg><use href="#i-models"/></svg><span>Models</span></button>
-    <button data-panel="shading" title="Shading (6)"><svg><use href="#i-shade"/></svg><span>Shading</span></button>
-    <button data-panel="meta" title="Meta-learning (7)"><svg><use href="#i-meta"/></svg><span>Meta</span></button>
-    <button data-view="dashboard" title="Dashboard: savings, forecast, report" aria-pressed="false"><svg><use href="#i-dash"/></svg><span>Dashboard</span></button>
+    <button data-view="customer" class="user-only" title="Your solar plan: what it makes and saves, any dates, the sun" aria-pressed="false"><svg><use href="#i-sun"/></svg><span>My plan</span></button>
+    <button data-ask class="user-only" title="Ask about your solar" aria-pressed="false"><svg><use href="#i-ask"/></svg><span>Ask</span></button>
+    <span class="rail-sep dev-only"></span>
+    <button data-panel="site" class="dev-only" title="Location (1)"><svg><use href="#i-site"/></svg><span>Site</span></button>
+    <button data-panel="time" class="dev-only" title="Weather period (2)"><svg><use href="#i-time"/></svg><span>Weather</span></button>
+    <button data-panel="panels" class="dev-only" title="Solar arrays (3)"><svg><use href="#i-panels"/></svg><span>Arrays</span></button>
+    <button data-panel="objects" class="dev-only" title="Objects (4)"><svg><use href="#i-objects"/></svg><span>Objects</span></button>
+    <button data-panel="models" class="dev-only" title="Irradiance models (5)"><svg><use href="#i-models"/></svg><span>Models</span></button>
+    <button data-panel="shading" class="dev-only" title="Shading (6)"><svg><use href="#i-shade"/></svg><span>Shading</span></button>
+    <button data-panel="meta" class="dev-only" title="Meta-learning (7)"><svg><use href="#i-meta"/></svg><span>Meta</span></button>
+    <button data-view="dashboard" class="dev-only" title="Dashboard: savings, forecast, report" aria-pressed="false"><svg><use href="#i-dash"/></svg><span>Dashboard</span></button>
     <span class="rail-gap"></span>
-    <button data-mode="customer" title="Customer view (Alt+M)"><svg><use href="#i-eye"/></svg><span>Customer</span></button>
-    <button data-panel="world" title="3D world and keys (8)"><svg><use href="#i-world"/></svg><span>World</span></button>
+    <button data-mode="customer" class="dev-only mode-switch" title="Switch to the user view (Alt+M)"><svg><use href="#i-eye"/></svg><span>User mode</span></button>
+    <button data-mode="dev" class="user-only mode-switch" title="Switch to the developer view (Alt+M)"><svg><use href="#i-dev"/></svg><span>Dev mode</span></button>
+    <button data-panel="world" class="dev-only" title="3D world and keys (8)"><svg><use href="#i-world"/></svg><span>World</span></button>
   </nav>
 
   <aside id="drawer" hidden aria-labelledby="drawer-title">
@@ -1121,16 +1148,16 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
 
   <div id="hud">
     <div class="hud-power">
-      <span class="eyebrow">Total power</span>
+      <span class="eyebrow"><span class="dev-only">Total power</span><span class="user-only">Your panels now</span></span>
       <div class="power"><span id="hud-kw">0.00</span><small>kW</small></div>
       <div class="hud-sub mono" id="hud-sub">—</div>
     </div>
     <div class="hud-wx" id="hud-wx">—</div>
     <div class="hud-btns">
       <button class="chip" id="btn-visuals" aria-pressed="true" title="Weather visuals (V)"><svg><use href="#i-eye"/></svg>Visuals</button>
-      <button class="chip" id="btn-dash" aria-pressed="false" title="Analysis: model comparison over the period (D)"><svg><use href="#i-chart"/></svg>Analysis</button>
+      <button class="chip dev-only" id="btn-dash" aria-pressed="false" title="Analysis: model comparison over the period (D)"><svg><use href="#i-chart"/></svg>Analysis</button>
     </div>
-    <div class="hud-btns">
+    <div class="hud-btns dev-only">
       <button class="chip" id="btn-forecast" title="Energy over the next 7 days"><svg><use href="#i-bolt"/></svg>Forecast</button>
       <button class="chip" id="btn-yield" title="Energy over a year of real weather"><svg><use href="#i-bars"/></svg>Est. yield</button>
       <button class="chip" id="btn-traces" aria-pressed="false" title="Line traces from each cell toward the sun (T)"><svg><use href="#i-shade"/></svg>Traces</button>
@@ -1175,7 +1202,7 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
       <div class="tb-days" id="t-days"></div>
     </div>
     <div class="tb-clock mono" id="t-clock">—</div>
-    <button class="btn primary run" id="t-run" title="Compute the whole period at 15-minute steps"><svg><use href="#i-run"/></svg><span class="run-label">Fast-forward period</span></button>
+    <button class="btn primary run dev-only" id="t-run" title="Compute the whole period at 15-minute steps"><svg><use href="#i-run"/></svg><span class="run-label">Fast-forward period</span></button>
   </footer>
 
   <section id="planner" hidden aria-label="Design planner">
@@ -1271,7 +1298,17 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
       <footer class="cu-foot"><span id="cu-foot-text"></span><button class="link" id="cu-dev" type="button" title="Switch to the developer view (Alt+M)">Developer view</button></footer></div>
   </section>
 
-  <button id="cu-back" type="button">&larr; My solar plan</button>
+
+  <div id="u-info" hidden role="dialog" aria-labelledby="u-info-title">
+    <header><h3 id="u-info-title"></h3><button class="icon-btn" id="u-info-close" type="button" title="Close (Esc)"><svg><use href="#i-close"/></svg></button></header>
+    <div id="u-info-body"></div>
+    <p class="u-info-foot">To change it, open <b>Design</b>.</p>
+  </div>
+
+  <aside id="ask-panel" hidden aria-label="Ask about your solar">
+    <header class="drawer-head"><h2>Ask about your solar</h2><button class="icon-btn" id="ask-close" type="button" title="Close (Esc)"><svg><use href="#i-close"/></svg></button></header>
+    <div class="ask-body" id="ask-body"></div>
+  </aside>
 
   <div id="modebar" hidden><span id="modebar-text"></span> <button id="modebar-done" type="button" hidden disabled>Finish</button> <kbd>Esc</kbd> to cancel</div>
   <div id="toasts" aria-live="polite"></div>
@@ -4210,7 +4247,8 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
   function cashflow(inp) {
     const a = { ...DEFAULTS, ...(inp.assumptions || {}) };
     const kwp = inp.kwp;
-    const capex = a.totalCostOverride != null && a.totalCostOverride > 0 ? a.totalCostOverride : kwp * (a.costPerKwp > 0 ? a.costPerKwp : costPerKwpFor(kwp));
+    const capex = (a.totalCostOverride != null && a.totalCostOverride > 0 ? a.totalCostOverride : kwp * (a.costPerKwp > 0 ? a.costPerKwp : costPerKwpFor(kwp)))
+      + (a.battery && a.battery.cost > 0 ? a.battery.cost : 0); // a battery added in the plan, at the price the homeowner gave
     const ac1 = inp.annualDcKWh * (1 - a.systemLosses / 100);
     const share = a.selfUseOverride != null ? a.selfUseOverride / 100 : inp.selfUseShare;
     const years = []; let cum = -capex, payback = null;
@@ -4357,7 +4395,7 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
     const h = y.hourly, starts = h.times.map(t => t - 3600000);
     const load = F.loadProfile(starts, a.annualUse, h.utcOffset);
     const pvAc = h.kwh.map(v => v * (1 - a.systemLosses / 100));
-    const sc = F.selfConsumption(pvAc, load, S.battery || null);
+    const sc = F.selfConsumption(pvAc, load, (S.finance && S.finance.battery) || S.battery || null);
     const scBatt = F.selfConsumption(pvAc, load, { capacity: 5, power: 2.5, efficiency: 0.9 });
     const cf = F.cashflow({ kwp, annualDcKWh: y.total, selfUseShare: sc.selfUseShare, assumptions: S.finance });
     const y1 = cf.years[0], life = cf.totals(cf.lifetime);
@@ -4412,7 +4450,7 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
       ${kpi('CO₂ reduction', num(y1.generation * a.carbonFactor), 'kg a year', `About ${num(m.life.co2 / 1000, 1)} t over ${m.cf.lifetime} years at today's grid intensity (${a.carbonFactor} kg/kWh)`)}
       ${kpi('Estimated payback', m.cf.payback != null ? num(m.cf.payback, 1) : `> ${m.cf.years.length}`, 'years', `Installed cost ${money(m.cf.capex)} (${money(m.cf.costPerKwp)}/kWp, 0% VAT)`)}
       ${kpi('Lifetime return', pct(m.life.roi), '', `${money(m.life.net)} net over ${m.cf.lifetime} years, after the installed cost, inverter replacement and upkeep`)}
-      ${kpi('Battery storage', 'None', '', `Battery and inverter design is coming next. Preview: a 5 kWh battery would raise the share of solar used at home from ${pct(m.sc.selfUseShare)} to ${pct(m.scBatt.selfUseShare)}, worth about ${money(extraBatt)} more a year (battery cost not included).`, 'muted')}
+      ${S.finance && S.finance.battery ? kpi('Battery storage', `${S.finance.battery.capacity} kWh`, '', `Added in the plan${S.finance.battery.cost > 0 ? `, £${Math.round(S.finance.battery.cost).toLocaleString('en-GB')} installed (in the system cost)` : '; its price is not in the system cost yet'}. Share of solar used at home: ${pct(m.sc.selfUseShare)}.`) : kpi('Battery storage', 'None', '', `Battery and inverter design is coming next. Preview: a 5 kWh battery would raise the share of solar used at home from ${pct(m.sc.selfUseShare)} to ${pct(m.scBatt.selfUseShare)}, worth about ${money(extraBatt)} more a year (battery cost not included).`, 'muted')}
     </div>`;
   }
   const compassWord = (az) => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(((az % 360) + 360) % 360 / 45) % 8];
@@ -4688,6 +4726,36 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
+<script>/* ARIEN product guide: home batteries and hybrid inverters fitted by UK installers, for the Ask box.
+ * Facts come from each maker's pages (and the sources named), checked 2 Dec 2026. No product prices: only the
+ * neutral cost ranges below. Alphabetical in use; ARIEN does not recommend one brand over another.
+ * Refresh by re-checking each URL; keep `checked` up to date. Browser: window.ArienProducts. Node: module.exports. */
+(function (root) {
+  'use strict';
+  const P = {
+    checked: '2026-12-02', checkedLabel: 'December 2026',
+    cost: { text: 'from about £1,500 to £10,000, and around £4,600 for a 5 kWh system', source: 'Energy Saving Trust', date: 'page undated, checked December 2026', url: 'https://energysavingtrust.org.uk/advice/solar-panel-battery-storage/' },
+    costAlt: { text: 'from less than £2,000 up to £10,000', source: 'Which?', date: 'October 2026', url: 'https://www.which.co.uk/reviews/solar-panels/article/solar-panels/solar-panel-battery-storage-a2AfJ0s5tCyT' },
+    installer: { text: 'Get at least three quotes from MCS-certified installers.', source: 'Energy Saving Trust', url: 'https://energysavingtrust.org.uk/advice/solar-panel-battery-storage/' },
+    // type: hybrid = battery and the panels' inverter in one system; integrated = battery with its own built-in inverter;
+    // ac-coupled = battery with its own inverter, added beside the panels' inverter (good for adding to an existing system)
+    brands: [
+      { brand: 'AlphaESS', products: 'SMILE-G3 S5 (hybrid) or B5 (add-on)', type: 'hybrid', capacity_options: [8.2, 10.1], modular: true, sizes: '8.2 or 10.1 kWh modules, up to 6', inverter: '5 kW', warranty: '5-year product, 10-year battery performance (global page)', backup: 'off-grid mode mentioned', url: 'https://alphaess.com/smile-g3-3-6kw-5kw-residential-energy-storage-system', caveat: 'UK warranty terms not confirmed' },
+      { brand: 'Enphase', products: 'IQ Battery 5P', type: 'ac-coupled', capacity_options: [5], modular: true, sizes: '5.0 kWh usable per battery; more can be added', inverter: 'built-in microinverters, 3.2 kVA per battery', warranty: '15 years or 6,000 cycles', backup: '', url: 'https://enphase.com/en-gb/homeowners/home-solar-batteries' },
+      { brand: 'Fox ESS', products: 'EP5, EP11 batteries with Fox hybrid inverters', type: 'hybrid', capacity_options: [5.18, 10.36], modular: true, sizes: '5.18 or 10.36 kWh, up to 4 in parallel', inverter: '', warranty: '5 years, plus up to 5 more if registered and online', backup: '', url: 'https://uk.fox-ess.com/?p=6583', caveat: 'capacities are nominal; inverter sizes not confirmed' },
+      { brand: 'GivEnergy', products: 'All in One 2 (MPPT unit makes it a hybrid)', type: 'ac-coupled', capacity_options: [13.5, 27, 40.5], sizes: '13.5 kWh, up to 40.5 kWh with expansions', inverter: '6 to 12 kW', warranty: '15 years', backup: 'whole-house with Gateway 2', url: 'https://givenergy.com/all-in-one/' },
+      { brand: 'Huawei', products: 'LUNA2000-S1 with SUN2000 inverters', type: 'hybrid', capacity_options: [5, 7, 10, 12, 14, 15, 17, 19, 21], sizes: '5 to 21 kWh from 5 and 7 kWh packs', inverter: '', warranty: 'up to 15 years (separate warranty letter)', backup: '', url: 'https://solar.huawei.com/en/products/LUNA2000-7-14-21-S1/', caveat: 'from the global page; UK inverter sizes not confirmed' },
+      { brand: 'myenergi', products: 'libbi', type: 'integrated', capacity_options: [5, 10, 15, 20], sizes: '5, 10, 15 or 20 kWh', inverter: '3.68 kW (5 kWh) or 5 kW', warranty: '10 years on battery and inverter', backup: 'can keep essentials running in a power cut', url: 'https://www.myenergi.com/libbi-battery-storage/' },
+      { brand: 'Sigenergy', products: 'SigenStor', type: 'hybrid', capacity_options: [6.02, 9.04], modular: true, sizes: '6.02 or 9.04 kWh modules, 1 to 6', inverter: '3 to 12 kW single-phase', warranty: '10 years (5 if not kept online)', backup: 'with the Sigen Backup Switch', url: 'https://www.sigenergy.com/en/products/sigenstor/spec', caveat: 'warranty from a European document' },
+      { brand: 'SolarEdge', products: 'Home Battery 400V with Home Hub inverter', type: 'hybrid', capacity_options: [9.7, 19.4, 29.1], sizes: '9.7 kWh usable, up to 3', inverter: 'Home Hub 3 to 10 kW', warranty: '10 years', backup: 'with the Home Backup Interface', url: 'https://marketing.solaredge.com/en-gb/solaredge-home-battery-uk-information-22', caveat: 'usable size and warranty from a datasheet copy' },
+      { brand: 'SolaX', products: 'Hybrid G4 inverters with T-BAT HS batteries', type: 'hybrid', capacity_options: [7.37, 11.06, 14.75], modular: true, sizes: '7.4 to 47.9 kWh in 3.6 kWh steps', inverter: '4 to 15 kW three-phase', warranty: 'inverter 5 years (+5 parts)', backup: 'yes (EPS)', url: 'https://uk.solaxpower.com/residential-batteries.html', caveat: 'single-phase sizes and battery warranty not confirmed' },
+      { brand: 'Tesla', products: 'Powerwall 3', type: 'integrated', capacity_options: [13.5, 27, 40.5], sizes: '13.5 kWh, expandable', inverter: 'built in, 11.04 kW', warranty: '10 years (must stay online)', backup: 'with Backup Gateway 2', url: 'https://energylibrary.tesla.com/docs/Public/EnergyStorage/Powerwall/3/Datasheet/en-uk/Powerwall-3-Datasheet-EN.pdf' }
+    ]
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = P;
+  else root.ArienProducts = P;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
 <script>/* ARIEN Ask — plain-language questions about a customer's own solar plan, answered from the twin's results.
  * Rules-based: it reads dates and topics from the question and fills in sentences from numbers the twin already
  * computed. No AI service is called, nothing leaves the browser. Pure functions (no DOM).
@@ -4876,6 +4944,44 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
   const batteryTable = (B) => ({ head: ['Battery', 'Solar used at home', 'Extra a year', 'Pays back if under'], rows: [['None', pctf(B.base.selfShare), '—', '—']].concat(B.rows.map(r => [kwhf(r.capacity) + ' kWh', pctf(r.selfShare), gbp(r.extraValue), gbp(r.breakEven)])), mark: B.best ? B.rows.indexOf(B.best) + 1 : -1 });
   const storageNote = (ctx, wantsBatt, wantsInv) => [wantsBatt ? `Battery figures come from your year of hourly results and a typical home’s use: power you would have sold at ${nf(ctx.prices.exportPrice, 1)}p is used instead of buying at ${nf(ctx.prices.importPrice, 1)}p. Prices are held flat; battery prices are not included.` : '', wantsInv ? 'Inverter figures use hourly averages, which hide brief peaks.' : ''].filter(Boolean).join(' ');
 
+  /**
+   * Requests that change the plan, like the Design kit's typed requests: add or remove a battery, give its price.
+   * Returns { type: 'battery-add' | 'battery-remove' | 'battery-cost', capacity?, cost? } or null. "What if…" and
+   * "should I…" stay questions (answered with sizes), not changes.
+   */
+  function parseAction(text) {
+    const t = ' ' + String(text || '').toLowerCase().replace(/[’']/g, "'") + ' ';
+    if (!/batter(y|ies)/.test(t)) return null;
+    if (/\b(what if|should i|would|could|is it|how (much|big|many)|which|do i need|worth)\b/.test(t)) return null;
+    const cap = t.match(/(\d+(?:\.\d+)?)\s*-?\s*kwh\b/);
+    const money = t.match(/£\s*(\d[\d,]*(?:\.\d+)?)\s*(k\b)?|(\d[\d,]*(?:\.\d+)?)\s*(k\s*)?(pounds|gbp)\b/);
+    let cost = null;
+    if (money) { cost = Number((money[1] || money[3]).replace(/,/g, '')) * ((money[2] || money[4]) ? 1000 : 1); if (!(cost > 0 && cost < 100000)) cost = null; }
+    const capacity = cap ? Number(cap[1]) : null;
+    if (capacity != null && !(capacity > 0 && capacity <= 60)) return null;
+    if (/\b(remove|take (it |the battery )?out|delete|drop|get rid of|without (a |the )?batter|no batter)/.test(t)) return { type: 'battery-remove' };
+    if (/^\s*(please |ok |okay )?(add|include|fit|install|put( in)?|use|give me|plan( for)?|go (with|for)|let'?s (add|have|go))\b/.test(t) || /\b(to|in|into) (my|the) (plan|design|system)\b/.test(t)) return { type: 'battery-add', capacity, cost };
+    if (cost != null && /\b(cost|costs|price|priced|quote|quoted|paid|pay|is|was)\b/.test(t)) return { type: 'battery-cost', cost };
+    return null;
+  }
+
+  /**
+   * The built-in product guide (src/products.js), filtered to the plan: products with a size (or a stack of up to six
+   * modules) within 0.8–2× the recommended battery; for an inverter-only question, systems that include the panels'
+   * inverter. Alphabetical; at most 10.
+   */
+  function productGuide(P, capacity, inverterOnly) {
+    const fits = (b) => {
+      if (inverterOnly) return b.type !== 'ac-coupled';
+      if (!capacity) return true;
+      const opts = (b.capacity_options || []).slice();
+      if (b.modular && opts.length) { const m = Math.min(...opts); for (let k = 2; k <= 6; k++) opts.push(m * k); } // modules can be stacked
+      return opts.some(c => c >= capacity * 0.8 && c <= capacity * 2);
+    };
+    const items = P.brands.filter(fits).sort((a, b) => a.brand.localeCompare(b.brand)).slice(0, 10);
+    return { checked: P.checkedLabel || P.checked, items, cost: P.cost || null, installer: P.installer || null };
+  }
+
   /** What a question may use: see customer.js for how it is filled in */
   async function answer(question, ctx) {
     const q = String(question || '').trim();
@@ -4885,6 +4991,8 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
     const plan = ctx.plan, yr = ctx.year;
     const needPlan = !plan || !plan.panels;
     if (!q) { res.text = 'Type a question, for example “How much will I save?” or “How much power on 12 July?”.'; return res; }
+    const act = parseAction(q);
+    if (act && !needPlan) { res.action = act; res.intent = 'action'; return res; } // the page applies it and says what changed
     if (needPlan && kind !== 'howworks') { res.text = 'There is no solar plan for this site yet, so there is nothing to work out. Once you have placed some panels I can answer questions about what they make and save.'; res.chips = ['How does this work?']; return res; }
 
     // a question about particular dates: simulate them first
@@ -4917,7 +5025,7 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
       case 'payback': {
         const p = yr.payback;
         res.text = p ? `Your plan should pay for itself in about **${nf(p, 1)} years**. After ${nf(yr.lifetime)} years you would be about **${gbp(yr.net)}** better off.` : `With these prices the plan does not quite pay for itself within ${nf(yr.lifetime)} years. An installer’s quote or a larger self-use share could change that.`;
-        res.note = `Based on an installed cost of about ${gbp(yr.capex)}. Prices are in the details under “How this is worked out”.`;
+        res.note = yr.batteryNoCost ? 'This includes the battery’s savings but not its price. Tell me what you were quoted, for example “the battery costs £3,500”, and I will include it.' : `Based on an installed cost of about ${gbp(yr.capex)}. Prices are in the details under “How this is worked out”.`;
         res.chips = ['How much will I save?', 'What if I add a battery?']; break;
       }
       case 'co2': {
@@ -4947,7 +5055,13 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
         if (st && /capacit|size|how big|system/.test(q.toLowerCase())) { res.text = storageText(st, ctx, true, true).join(' '); res.table = batteryTable(st.battery); res.note = storageNote(ctx, true, true); }
         else res.text = st ? `For your plan the sizes to look for are ${B ? `a **${nf(B.capacity, B.capacity % 1 ? 1 : 0)} kWh battery** and ` : ''}a **${nf(I.size, I.size % 1 ? 2 : 0)} kW ${B ? 'hybrid ' : ''}inverter**${B ? ' (one box that runs the panels and the battery)' : ''}.` : 'I can look up brands that suit your plan.';
         res.ai = 'products';
-        res.chips = ['What if I add a battery?', 'What size inverter do I need?'];
+        if (ctx.products && ctx.products.brands && ctx.products.brands.length) {
+          const g = productGuide(ctx.products, B ? B.capacity : null, /inverter/i.test(q) && !/batter/i.test(q));
+          res.guide = g;
+          res.text += ` These brands make ${B ? 'batteries and hybrid inverters' : 'hybrid inverters'} in ${B ? 'that size' : 'those sizes'} and are fitted by UK installers. They are in alphabetical order: ARIEN does not recommend one over another.`;
+          res.note = [`Details from each maker’s website, checked ${g.checked}.`, g.cost ? `Typical installed cost: ${g.cost.text} (${g.cost.source}, ${g.cost.date}).` : '', 'Prices and availability change: get two or three quotes from MCS-certified installers.'].filter(Boolean).join(' ');
+        }
+        res.chips = ['Add a battery to my plan', 'What size inverter do I need?'];
         break;
       }
       case 'selfuse': {
@@ -5021,7 +5135,7 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
   }
   const SUGGESTED = ['How much will I save?', 'How long until it pays for itself?', 'How much power will I make tomorrow?', 'How much did my panels make last July?', 'Does shade matter?', 'When should I run the dishwasher?', 'What if I add a battery?', 'Which battery and inverter brands would suit me?', 'How does this work?'];
 
-  const api = { parseWhen, intent, answer, labelRange, SUGGESTED, KIND_NOTE, kindOf, verbFor: (range, now, off = 0) => verb(range, todayOf(now, off)) };
+  const api = { parseWhen, intent, answer, parseAction, productGuide, labelRange, SUGGESTED, KIND_NOTE, kindOf, verbFor: (range, now, off = 0) => verb(range, todayOf(now, off)) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ArienAsk = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -5079,7 +5193,7 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
     const a = m.a, gen = m.y1.generation;
     return { kwh: gen, specific: gen / Math.max(m.kwp, 1e-6), savings: m.y1.selfSaving + m.y1.exportIncome - a.maintenance, selfSaving: m.y1.selfSaving, exportIncome: m.y1.exportIncome,
       selfShare: m.sc.selfUseShare, payback: m.cf.payback, lifetime: m.cf.lifetime, net: m.life.net, capex: m.cf.capex, co2kg: gen * a.carbonFactor,
-      shadingPct: m.y.shadingLoss || 0, shadingBy: (m.y.shadingBy || []).map(r => ({ label: friendlyCause(r.label), kwh: r.kwh })), monthly: m.monthly,
+      batteryNoCost: !!(battery() && !(battery().cost > 0)), shadingPct: m.y.shadingLoss || 0, shadingBy: (m.y.shadingBy || []).map(r => ({ label: friendlyCause(r.label), kwh: r.kwh })), monthly: m.monthly,
       battery: { capacity: 5, selfShare: m.scBatt.selfUseShare, extraKwh: Math.max(0, (m.scBatt.selfUseShare - m.sc.selfUseShare) * gen) } };
   }
   /** Battery and inverter sizes from the year of hourly results (computed once per set of results) */
@@ -5100,11 +5214,12 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
       tilt: g.length === 1 || new Set(g.map(x => Math.round(x.tilt))).size === 1 ? Math.round(g[0].tilt) : null, mount: g.length === 1 ? g[0].mount : null };
   }
   /** Value of the energy in a range: matched hour by hour against a typical home's use */
+  const battery = () => (S.finance && S.finance.battery) || null;
   function rangeValue(r) {
     const a = metrics ? metrics.a : api.finAssume();
     const pv = [], load = [];
     for (let k = 0; k < r.hours.kw.length; k++) { const t = r.hours.t0 + (k + 0.5) * HR; pv.push(r.hours.kw[k]); load.push(F.loadAt(t, a.annualUse, api.offsetAt(t))); }
-    const sc = F.selfConsumption(pv, load, null);
+    const sc = F.selfConsumption(pv, load, battery());
     const self = sc.selfUsed * a.importPrice / 100, exp = sc.exported * a.exportPrice / 100;
     return { total: self + exp, self, export: exp, selfShare: sc.selfUseShare };
   }
@@ -5139,10 +5254,7 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
       <section class="cu-card cu-sun" id="cu-sun"></section>
       <section class="cu-card cu-ask" id="cu-ask">
         <header class="cu-card-head"><h3>Ask about your solar</h3><span class="cu-hint" id="cu-ask-hint">answered from your own results</span></header>
-        <div class="cu-log" id="cu-log" aria-live="polite"></div>
-        <form class="cu-ask-form" id="cu-ask-form"><input id="cu-q" type="text" autocomplete="off" placeholder="e.g. How much would I have made last July?" aria-label="Your question"><button class="btn primary" type="submit">Ask</button></form>
-        <div class="cu-chips" id="cu-suggest"></div>
-        <p class="cu-small" id="cu-ai-note" hidden>Questions about brands, prices and anything the built-in answers don’t cover go to an AI (Claude, by Anthropic) that searches the web. Your question and a summary of your plan are sent; not your name or address.</p>
+        ${askMarkup('cu')}
       </section>
       <details class="cu-card cu-how" id="cu-how"><summary>How this is worked out</summary><div id="cu-how-body"></div></details>`;
     const presets = [['Today', 'today'], ['Next 7 days', 'next7'], ['Last 7 days', 'last7'], ['This month', 'month'], ['Last month', 'lastmonth'], ['Last 12 months', 'last12'], ['Next 12 months', 'next12']];
@@ -5150,9 +5262,7 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
     $$('#cu-presets [data-preset]').forEach(b => { b.onclick = () => { const r = preset(b.dataset.preset); setRange(r[0], r[1]); }; });
     const onDate = () => { clearTimeout(onDate.t); onDate.t = setTimeout(() => { const a = $('#cu-from').value, b = $('#cu-to').value; if (a && b) setRange(a, b); }, 350); };
     $('#cu-from').addEventListener('change', onDate); $('#cu-to').addEventListener('change', onDate);
-    $('#cu-ask-form').addEventListener('submit', (e) => { e.preventDefault(); const q = $('#cu-q').value.trim(); if (q) { $('#cu-q').value = ''; ask(q); } });
-    suggest(A.SUGGESTED.slice(0, 6));
-    $('#cu-ai-note').hidden = !api.aiEndpoint();
+    wireAsk('cu');
     if (api.aiEndpoint()) $('#cu-ask-hint').textContent = 'answered from your own results, and the web when needed';
   }
   function preset(k) {
@@ -5175,11 +5285,11 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
     const pb = y.payback ? `${num(y.payback, 1)} <small>years</small>` : '<small>not within</small> ' + num(y.lifetime) + ' <small>years</small>';
     $('#cu-hero').innerHTML = `
       <p class="cu-eyebrow">Your solar plan</p>
-      <h2 class="cu-headline">${num(d.panels)} solar panels should make about <b>${num(y.kwh)} kWh</b> a year and save you around <b>${gbp(y.savings)}</b> a year.</h2>
+      <h2 class="cu-headline">${num(d.panels)} solar panels${battery() ? ` and a ${num(battery().capacity, battery().capacity % 1 ? 1 : 0)} kWh battery` : ''} should make about <b>${num(y.kwh)} kWh</b> a year and save you around <b>${gbp(y.savings)}</b> a year.</h2>
       <div class="cu-tiles">
         <div class="cu-tile"><span class="cu-tile-label">Makes in a year</span><span class="cu-tile-value">${num(y.kwh)} <small>kWh</small></span><span class="cu-tile-sub">${num(y.kwh / Math.max(a.annualUse, 1) * 100)}% of what a typical home uses</span></div>
         <div class="cu-tile"><span class="cu-tile-label">Saves in a year</span><span class="cu-tile-value">${gbp(y.savings)}</span><span class="cu-tile-sub">${gbp(y.selfSaving)} off your bills, ${gbp(y.exportIncome)} from selling the rest</span></div>
-        <div class="cu-tile"><span class="cu-tile-label">Pays for itself in</span><span class="cu-tile-value">${pb}</span><span class="cu-tile-sub">${y.payback ? `then about ${gbp(y.net)} better off over ${num(y.lifetime)} years` : `an installer’s quote may change this`}</span></div>
+        <div class="cu-tile"><span class="cu-tile-label">Pays for itself in</span><span class="cu-tile-value">${pb}</span><span class="cu-tile-sub">${battery() && !(battery().cost > 0) ? 'not counting the battery’s price: tell Ask what you were quoted' : y.payback ? `then about ${gbp(y.net)} better off over ${num(y.lifetime)} years` : `an installer’s quote may change this`}</span></div>
         <div class="cu-tile"><span class="cu-tile-label">CO₂ avoided</span><span class="cu-tile-value">${num(y.co2kg / 1000, 2)} <small>tonnes a year</small></span><span class="cu-tile-sub">by using less grid electricity</span></div>
       </div>
       <p class="cu-small">Estimates for the first year, using last year’s weather at your site and today’s prices (${num(a.importPrice, 1)}p per kWh to buy, ${num(a.exportPrice, 1)}p to sell). Installed cost about ${gbp(y.capex)}.</p>`;
@@ -5220,6 +5330,7 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
     $('#cu-plan-svg').innerHTML = r.svg;
     const objs = r.P.objects;
     const lines = [`<li><b>${num(d.panels)} panels</b>, ${num(d.kwp, 2)} kW in total</li>`];
+    if (battery()) lines.push(`<li>A <b>${num(battery().capacity, battery().capacity % 1 ? 1 : 0)} kWh battery</b>${battery().cost > 0 ? `, ${gbp(battery().cost)} installed` : ''}</li>`);
     d.groups.forEach(g => lines.push(`<li>${d.groups.length > 1 ? esc(g.label) + ': ' : ''}${num(g.panels)} panel${g.panels === 1 ? '' : 's'} facing <b>${compass(g.azimuth)}</b>, tilted ${num(g.tilt)}°${g.mount ? ' · ' + esc(g.mount.toLowerCase()) : ''}</li>`));
     if (objs.length) lines.push(`<li>Around them: ${objs.slice(0, 4).map(o => `${esc(o.label.split(' · ')[0].toLowerCase())} (${num(o.height, 1)} m)`).join(', ')}${objs.length > 4 ? ` and ${objs.length - 4} more` : ''}</li>`);
     else lines.push('<li>Nothing around the panels has been added that could shade them.</li>');
@@ -5480,9 +5591,51 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
   function pause() { sim.playing = false; cancelAnimationFrame(sim.raf); const b = $('#cu-play'); if (b) b.textContent = 'Play'; }
 
   // ---------------------------------------------------------------- questions
+  // ---------------------------------------------------------------- the Ask box: on the My plan page ('cu') and in the panel beside the 3D view ('ap')
+  const ASK_PREFIXES = ['cu', 'ap'];
+  let chips = null;
+  const askMarkup = (p) => `
+        <div class="cu-log" id="${p}-log" aria-live="polite"></div>
+        <form class="cu-ask-form" id="${p}-ask-form"><input id="${p}-q" type="text" autocomplete="off" placeholder="e.g. What if I add a battery?" aria-label="Your question"><button class="btn primary" type="submit">Ask</button></form>
+        <div class="cu-chips" id="${p}-suggest"></div>
+        <p class="cu-small" id="${p}-ai-note" hidden>Questions about brands, prices and anything the built-in answers don’t cover go to an AI (Claude, by Anthropic) that searches the web. Your question and a summary of your plan are sent; not your name or address.</p>`;
+  async function copyHandoff(i) {
+    const x = log[i]; if (!x || !x.handoff) return;
+    const text = handoffText(x.handoff);
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+      const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+      try { ok = document.execCommand('copy'); } catch (e2) { ok = false; } ta.remove();
+    }
+    lastHandoff = text;
+    api.toast(ok ? 'Copied. Paste it into Claude, ChatGPT or another assistant that can search the web.' : 'Could not copy automatically. Select the question and copy it yourself.', ok ? 'ok' : 'err', 5000);
+  }
+  let lastHandoff = '';
+  function wireAsk(p) {
+    $(`#${p}-log`).addEventListener('click', (e) => { const b = e.target.closest('[data-handoff]'); if (b) copyHandoff(+b.dataset.handoff); });
+    $(`#${p}-ask-form`).addEventListener('submit', (e) => { e.preventDefault(); const inp = $(`#${p}-q`), q = inp.value.trim(); if (q) { inp.value = ''; ask(q); } });
+    $(`#${p}-ai-note`).hidden = !api.aiEndpoint();
+    suggest(chips || A.SUGGESTED.slice(0, 6));
+    renderLog();
+  }
+  /** The Ask panel beside the 3D view and the planner (on the My plan page, the page's own Ask card is used) */
+  function toggleAsk(force) {
+    const panel = $('#ask-panel'), open = force != null ? force : panel.hidden;
+    const btn = $('#rail button[data-ask]');
+    if (open && S.view === 'customer') { const c = $('#cu-ask'); if (c) { c.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => { const q = $('#cu-q'); if (q) q.focus(); }, 300); } return; }
+    panel.hidden = !open; if (btn) btn.setAttribute('aria-pressed', String(open));
+    if (!open) return;
+    if (!$('#ap-log')) { $('#ask-body').innerHTML = `<p class="ask-intro">Ask anything about your panels: what they make on any day, savings, shade, batteries and brands. Try a suggestion below.</p>${askMarkup('ap')}`; wireAsk('ap'); }
+    else { $('#ap-ai-note').hidden = !api.aiEndpoint(); renderLog(); }
+    setTimeout(() => { const q = $('#ap-q'); if (q) q.focus(); }, 60);
+  }
   function suggest(list) {
-    $('#cu-suggest').innerHTML = list.map(q => `<button type="button" class="chip">${esc(q)}</button>`).join('');
-    $$('#cu-suggest .chip').forEach(b => { b.onclick = () => ask(b.textContent); });
+    chips = list;
+    ASK_PREFIXES.forEach(p => {
+      const box = $(`#${p}-suggest`); if (!box) return;
+      box.innerHTML = list.map(q => `<button type="button" class="chip">${esc(q)}</button>`).join('');
+      $$(`#${p}-suggest .chip`).forEach(b => { b.onclick = () => ask(b.textContent); });
+    });
   }
   const table = (t) => `<div class="cu-table-wrap"><table class="cu-table"><thead><tr>${t.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, i) => `<tr${i === t.mark ? ' class="pick"' : ''}>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   /** A small, safe subset of Markdown for AI answers: paragraphs, bullet and numbered lists, bold. Links become plain text (sources are listed separately). */
@@ -5503,14 +5656,28 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
   }
   const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
   function renderLog() {
-    $('#cu-log').innerHTML = log.map(x => {
+    const html = log.map(x => {
       if (x.q != null) return `<div class="cu-msg me">${esc(x.q)}</div>`;
       if (x.pending) return `<div class="cu-msg bot${x.ai ? ' ai' : ''}"><span class="spinner"></span> ${x.ai ? 'Searching the web for you…' : 'Working it out…'}</div>`;
       if (x.ai) return `<div class="cu-msg bot ai"><span class="cu-ai-badge">AI answer${x.sources && x.sources.length ? ' · from the web' : ''}</span>${mdLite(x.text)}${x.sources && x.sources.length ? `<div class="cu-sources"><span>Sources</span><ol>${x.sources.map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(s.title || host(s.url))}</a> <small>${esc(host(s.url))}</small></li>`).join('')}</ol></div>` : ''}<p class="cu-small">AI answers can be wrong. Check prices and products with an MCS-certified installer.</p></div>`;
       if (x.error) return `<div class="cu-msg bot"><p>${esc(x.text)}</p></div>`;
-      return `<div class="cu-msg bot"><p>${bold(x.text)}</p>${x.table ? table(x.table) : ''}${x.note ? `<p class="cu-small">${esc(x.note)}</p>` : ''}</div>`;
+      return `<div class="cu-msg bot"><p>${bold(x.text)}</p>${x.table ? table(x.table) : ''}${x.guide ? guideHtml(x.guide) : ''}${x.note ? `<p class="cu-small">${esc(x.note)}</p>` : ''}${x.handoff ? `<button class="link cu-handoff" type="button" data-handoff="${log.indexOf(x)}">Copy this question with your plan’s figures for your own AI assistant</button>` : ''}</div>`;
     }).join('');
-    const el = $('#cu-log'); el.scrollTop = el.scrollHeight;
+    ASK_PREFIXES.forEach(p => { const el = $(`#${p}-log`); if (el) { el.innerHTML = html; el.scrollTop = el.scrollHeight; } });
+  }
+  const TYPE_LABEL = { hybrid: 'battery with hybrid inverter', integrated: 'battery with built-in inverter', 'ac-coupled': 'add-on battery (own inverter)' };
+  const guideHtml = (g) => `<ul class="cu-guide">${g.items.map(b => `<li><a href="${esc(b.url)}" target="_blank" rel="noopener noreferrer nofollow"><b>${esc(b.brand)}</b></a> ${esc(b.products)}<br><span>${esc(TYPE_LABEL[b.type] || b.type)} · ${esc(b.sizes)}${b.inverter ? ' · ' + esc(b.inverter) : ''} · warranty ${esc(b.warranty)}${b.caveat ? ` · <i>${esc(b.caveat)}</i>` : ''}</span></li>`).join('')}</ul>`;
+  /** A self-contained question for the customer's own AI assistant: the plan's figures, no name or address */
+  function handoffText(q) {
+    const y = year(), d = planFacts(), a = metrics.a, st = storage(), b = battery();
+    const lines = [
+      `I am planning solar panels for my home in the UK. Figures from ARIEN's digital twin of my home:`,
+      `- ${d.panels} panels, ${num(d.kwp, 2)} kW${d.facing ? `, facing ${d.facing}` : ''}${d.tilt != null ? `, tilted ${d.tilt}°` : ''}`,
+      `- about ${num(y.kwh)} kWh a year; I would use ${num(y.selfShare * 100)}% of it at home${b ? ` (with a ${b.capacity} kWh battery)` : ''}`,
+      `- electricity ${num(a.importPrice, 1)}p per kWh to buy, ${num(a.exportPrice, 1)}p to sell; home use ${num(a.annualUse)} kWh a year`,
+      st && st.battery.best ? `- suggested battery about ${st.battery.best.capacity} kWh; inverter about ${st.inverter.best ? st.inverter.best.size : '?'} kW` : '',
+      '', `My question: ${q}`, '', 'Please search for current information, cite your sources, and keep it to plain English.'];
+    return lines.filter((l, i) => l || i > 4).join('\n');
   }
   /** What goes to the AI with a question: the site's figures, no name or address, position rounded to about 10 km */
   function aiContext() {
@@ -5549,7 +5716,7 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
     return {
       now: Date.now(), offset: api.offsetAt(Date.now()), annualUse: a.annualUse, carbon: a.carbonFactor,
       prices: { importPrice: a.importPrice, exportPrice: a.exportPrice },
-      plan: d, year: year(), range: range ? { ...range, label: range.label } : null, storage: storage(),
+      plan: d, year: year(), range: range ? { ...range, label: range.label } : null, storage: storage(), products: root.ArienProducts || null,
       money: (r) => rangeValue(r),
       getRange: async (s, e) => { const r = await api.simulateRange(s, e); return { ...r, label: rangeLabel(s, e) }; },
       peakOf: (day) => day && day.peakAt && day.peakKw > 0.01 ? { at: hhmm(day.peakAt), kw: day.peakKw } : null,
@@ -5568,23 +5735,66 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
     const a = r.hours.t0 + best.k * HR;
     return { from: hhmm(a), to: hhmm(a + 3 * HR), dayLabel: d.date === t ? 'today' : dayLong(d.date), kw: d.peakKw };
   }
+  /** The year's figures, worked out if this is the first question (e.g. asked from the 3D view) */
+  async function ensureMetrics() {
+    if (metrics && resultKey() === lastKey) return true;
+    if (!S.arrays.length) return false;
+    try { if (!(await api.ensureResults())) return false; } catch (e) { return false; }
+    metrics = root.ArienDashboard && root.ArienDashboard.metrics(); lastKey = resultKey();
+    return !!metrics;
+  }
+  let pendingPlay = false;
+  /** Change the plan from a typed request (like the Design kit) and say what changed */
+  function applyAction(act) {
+    const before = year(), fin = S.finance || (S.finance = {}), pct = (v) => num(v * 100) + '%', kwhs = (c) => num(c, c % 1 ? 1 : 0);
+    let lead;
+    if (act.type === 'battery-remove') {
+      if (!fin.battery) return { text: 'Your plan has no battery to take out.' };
+      delete fin.battery; lead = 'Took the battery out of your plan.';
+    } else if (act.type === 'battery-cost') {
+      if (!fin.battery) return { text: `There is no battery in your plan yet. Say “add a battery costing ${gbp(act.cost)}” to add one.`, chips: [`Add a battery costing ${gbp(act.cost)}`] };
+      fin.battery = { ...fin.battery, cost: act.cost }; lead = `Noted: the battery costs ${gbp(act.cost)} installed.`;
+    } else {
+      const st = storage(), cap = act.capacity || (st && st.battery.best ? st.battery.best.capacity : 5);
+      fin.battery = { capacity: cap, power: Math.min(5, Math.max(2.5, cap / 2)), efficiency: 0.9, cost: act.cost != null ? act.cost : (fin.battery && fin.battery.cost) || null };
+      lead = `Added a **${kwhs(cap)} kWh battery** to your plan${act.capacity ? '' : ' (the size that suits it best)'}.`;
+    }
+    api.saveSoon();
+    metrics = root.ArienDashboard.metrics(); lastKey = resultKey();
+    const y = year(), b = fin.battery;
+    let text = `${lead} You would use **${pct(y.selfShare)}** of your solar power at home (was ${pct(before.selfShare)}) and save about **${gbp(y.savings)} a year** (was ${gbp(before.savings)}).`;
+    let note = '';
+    if (b && b.cost > 0) text += y.payback ? ` With the battery’s ${gbp(b.cost)} included, the whole system pays for itself in about **${num(y.payback, 1)} years**.` : ` With the battery’s ${gbp(b.cost)} included, the system does not pay for itself within ${num(y.lifetime)} years.`;
+    else if (b) note = 'The payback does not include the battery’s price yet. Tell me what you were quoted, for example “the battery costs £3,500”.';
+    if (S.view === 'customer' && $('#cu-hero')) { hero(); plan(); if (range) results(); }
+    return { text, note, chips: b ? (b.cost > 0 ? ['Remove the battery', 'Which battery and inverter brands would suit me?'] : ['The battery costs £3,500', 'Remove the battery']) : ['Add a battery', 'What if I add a battery?'] };
+  }
   async function ask(q) {
-    if (!metrics) { toast('Your results are still being worked out.'); return; }
     log.push({ q }); const pending = { pending: true }; log.push(pending); renderLog();
+    if (!(await ensureMetrics())) {
+      Object.assign(pending, { pending: false, text: S.arrays.length ? 'I could not get your results just now. Please try again in a minute.' : 'There is no solar plan here yet. Open Design to place some panels, then ask again.' });
+      renderLog(); return;
+    }
     let r;
     try { r = await A.answer(q, askCtx()); } catch (e) { r = { text: 'Something went wrong working that out: ' + (e.message || e) }; }
+    if (r.action) { const out = applyAction(r.action); Object.assign(pending, { pending: false, text: out.text, note: out.note || '' }); renderLog(); suggest(out.chips || A.SUGGESTED.slice(0, 6)); return; }
     const aiOn = !!api.aiEndpoint();
     if (r.ai === 'general' && aiOn) { if (r.chips) suggest(A.SUGGESTED.slice(0, 6)); await aiAsk(q, pending); return; }
     let note = r.note || '';
-    if (r.ai === 'products' && !aiOn) note = [note, 'Live brand and price suggestions are not switched on for this site yet. An MCS-certified installer can recommend makes that fit these sizes.'].filter(Boolean).join(' ');
-    Object.assign(pending, { pending: false, text: r.text, note, table: r.table || null });
+    if (r.ai === 'products' && !aiOn && !r.guide) note = [note, 'Live brand and price suggestions are not switched on for this site yet. An MCS-certified installer can recommend makes that fit these sizes.'].filter(Boolean).join(' ');
+    Object.assign(pending, { pending: false, text: r.text, note, table: r.table || null, guide: r.guide || null, handoff: r.ai && !aiOn ? q : null });
     renderLog();
     if (r.chips) suggest(r.chips);
     if (r.ai === 'products' && aiOn) { const more = {}; log.push(more); await aiAsk(q, more, r.text.replace(/\*\*/g, '')); }
-    if (r.range && sel && !(r.range.start === sel.start && r.range.end === sel.end)) {
-      try { await setRange(r.range.start, r.range.end); } catch (e) { /* shown in the dates card */ }
+    const onPage = S.view === 'customer' && $('#cu-from');
+    if (r.range && !(sel && r.range.start === sel.start && r.range.end === sel.end)) {
+      if (onPage) { try { await setRange(r.range.start, r.range.end); } catch (e) { /* shown in the dates card */ } }
+      else sel = { start: r.range.start, end: r.range.end }; // My plan opens on these dates
     }
-    if (r.show && range) { $('#cu-sun').scrollIntoView({ behavior: 'smooth', block: 'start' }); play(); }
+    if (r.show) {
+      if (onPage && range) { $('#cu-sun').scrollIntoView({ behavior: 'smooth', block: 'start' }); play(); }
+      else { pendingPlay = true; api.setView('customer'); }
+    }
   }
 
   function how() {
@@ -5630,6 +5840,7 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
     shell(); hero(); plan(); how(); renderLog();
     const r = sel || (() => { const p = preset('next7'); return { start: p[0], end: p[1] }; })();
     try { await setRange(r.start, r.end, { day: range && range.days[sim.day] ? range.days[sim.day].date : null }); how(); } catch (e) { /* shown in the card */ }
+    if (pendingPlay && range && my === token) { pendingPlay = false; $('#cu-sun').scrollIntoView({ behavior: 'smooth', block: 'start' }); play(); }
     $('#cu-foot-text').textContent = 'Estimates from ARIEN’s digital twin of your site. Weather data: Open-Meteo.com (CC BY 4.0).';
   }
   const resultKey = () => [S.yieldRes && S.yieldRes.at, S.yieldRes && S.yieldRes.stale, S.forecastRes && S.forecastRes.at, S.forecastRes && S.forecastRes.stale, S.arrays.length, api.designGen()].join('|');
@@ -5642,13 +5853,17 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
       $('#cu-dev').onclick = () => api.goDev();
       $('#cu-site-pick').onchange = (e) => { const id = e.target.value; if (id) api.openSite(id, 'customer', header); };
       window.addEventListener('resize', () => { if (S.view === 'customer') draw(true); });
+      $('#ask-close').onclick = () => toggleAsk(false);
     },
+    toggleAsk: (force) => toggleAsk(force),
+    /** The app changed view: on the My plan page its own Ask card replaces the panel */
+    viewChanged(v) { if (v === 'customer' && !$('#ask-panel').hidden) toggleAsk(false); if (v !== 'customer') pause(); },
     show() { return show(); },
     /** Results changed while the view is open (design edited elsewhere, a new forecast): redraw */
     refresh() { if (!S || S.view !== 'customer' || busy) return; if (resultKey() !== lastKey) show(); },
     // for tests
     _state: () => ({ range, sel, sim: { day: sim.day, t: sim.t, playing: sim.playing }, metrics: !!metrics, log: log.slice() }),
-    _ask: (q) => ask(q), _setRange: (a, b) => setRange(a, b), _simShow: (i) => simShow(i), _year: () => year()
+    _ask: (q) => ask(q), _handoff: () => lastHandoff, _setRange: (a, b) => setRange(a, b), _simShow: (i) => simShow(i), _year: () => year()
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -6948,7 +7163,7 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
   function setupInput() {
     handler = new Cesium.ScreenSpaceEventHandler(scene.canvas);
     handler.setInputAction((e) => {
-      if (state.placing) return;
+      if (state.placing || isUser()) return;
       const hit = pickItem(e.position);
       if (hit && state.sel && hit.item.id === state.sel.id) {
         const xy = rayToPlane(e.position, hit.item.z);
@@ -6987,6 +7202,7 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
       if (drag.justDragged) return;
       if (state.placing) { placeAt(e.position); return; }
       const hit = pickItem(e.position);
+      if (isUser()) { userInfo(hit); return; }
       if (hit) select(hit.kind, hit.item.id, true); else select(null);
     }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
   }
@@ -7220,14 +7436,41 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
     return location.protocol === 'file:' ? 'dev' : 'customer';
   }
   function applyMode(m) { document.body.classList.toggle('mode-customer', m === 'customer'); document.body.classList.toggle('mode-dev', m === 'dev'); }
+  /** User mode: the same twin with the technical panels and readouts hidden. Each view has a counterpart in the other mode */
   function setUiMode(m, silent) {
     if (m !== 'dev' && m !== 'customer') return;
     state.mode = m; applyMode(m);
     try { localStorage.setItem('arien-twin-mode', m); } catch (e) { /* storage blocked */ }
     if (!$('#boot').classList.contains('gone')) return; // the view follows once the app is up
-    if (m === 'customer') { if (state.placing) stopPlacing(); closeDrawer(); setView('customer'); }
-    else if (state.view === 'customer') setView(state.devView || 'twin');
-    if (!silent) toast(m === 'customer' ? 'Customer view. Press Alt+M for the developer view.' : 'Developer view. Press Alt+M for the customer view.', 'info', 2600);
+    if (m === 'customer') {
+      if (state.placing) stopPlacing(); closeDrawer(); toggleDash(false); if (state.sel) select(null);
+      if (state.view === 'dashboard') setView('customer');
+    } else {
+      userInfo(null); if (window.ArienCustomer) ArienCustomer.toggleAsk(false);
+      if (state.view === 'customer') setView('dashboard');
+    }
+    simulateNow();
+    if (!silent) toast(m === 'customer' ? 'User view: the essentials only. Alt+M or the Developer button switches back.' : 'Developer view: every panel and setting. Alt+M or User view switches back.', 'info', 3000);
+  }
+  const isUser = () => state.mode === 'customer';
+  /** User mode: a plain-language card for whatever was clicked in the 3D view (null hides it) */
+  function userInfo(hit) {
+    const el = $('#u-info'); if (!el) return;
+    if (!hit) { el.hidden = true; return; }
+    const it = hit.item, compassName = (deg) => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round((((deg % 360) + 360) % 360) / 45) % 8];
+    let title, lines;
+    if (hit.kind === 'array') {
+      const n = it.rows * it.cols, kw = PN.arrayKwp(it), m = PN.byId(it.panelModel);
+      title = it.name;
+      lines = [`${n} panel${n === 1 ? '' : 's'}, ${kw.toFixed(2)} kW`, `Facing ${compassName(it.azimuth)}, tilted ${Math.round(it.tilt)}°`, m ? `${m.maker} ${m.name} (${m.wp} W)` : ''].filter(Boolean);
+    } else {
+      const T = PH.OBJECT_TYPES[it.type] || {};
+      title = PH.objectLabel(it).split(' · ')[0];
+      lines = [`${it.dims.height.toFixed(1)} m tall`, T.category === 'foliage' ? 'Leaves let some light through; the twin counts that.' : 'Its shadow is traced onto your panels hour by hour.'];
+    }
+    $('#u-info-title').textContent = title;
+    $('#u-info-body').innerHTML = lines.map(l => `<p>${escapeHtml(l)}</p>`).join('');
+    el.hidden = false;
   }
   const toggleMode = () => setUiMode(state.mode === 'customer' ? 'dev' : 'customer');
 
@@ -7236,6 +7479,12 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
     if (inputTarget(e)) { if (e.key === 'Escape') e.target.blur(); return; }
     if (!viewer || !$('#boot').classList.contains('gone') || state.view !== 'twin') return;
     const k = e.key;
+    if (isUser()) { // only playback and visuals: no editing or developer panels
+      if (k === ' ') { e.preventDefault(); togglePlay(); }
+      else if (k === 'Escape') { userInfo(null); if (window.ArienCustomer) ArienCustomer.toggleAsk(false); }
+      else if (k === 'v' || k === 'V') toggleVisuals();
+      return;
+    }
     if (k === 't' || k === 'T') { setTraces(!state.shade.showTraces); return; }
     if (state.placing && state.placing.kind === 'outline') {
       if (k === 'Enter') { e.preventDefault(); finishOutline(); return; }
@@ -7828,9 +8077,14 @@ void main() {
   function renderHud(w, res) {
     $('#hud-kw').textContent = res.kw >= 100 ? res.kw.toFixed(0) : res.kw.toFixed(2);
     const label = state.live === 'seasonal' ? `Seasonal→${modelShort(res.key)}` : modelShort(res.key);
-    $('#hud-sub').textContent = `${label} · ${fmt(res.poa, 0)} W/m² · cell ${fmt(res.tcell, 1)} °C · ${fmt(state.sim.energyWh / 1000, 2)} kWh`;
     const desc = WX.describe(w.code, w.cloudPct);
-    $('#hud-wx').innerHTML = `<b>${desc}</b> · ${fmt(w.temp, 1)} °C · ${fmt(w.wind, 1)} m/s ${compass(w.windDir)} · ${fmt(w.cloudPct, 0)}% cloud`;
+    if (isUser()) {
+      $('#hud-sub').textContent = `${fmt(state.sim.energyWh / 1000, state.sim.energyWh < 10000 ? 2 : 1)} kWh made so far`;
+      $('#hud-wx').innerHTML = `<b>${desc}</b> · ${fmt(w.temp, 0)} °C · ${fmt(w.cloudPct, 0)}% cloud`;
+    } else {
+      $('#hud-sub').textContent = `${label} · ${fmt(res.poa, 0)} W/m² · cell ${fmt(res.tcell, 1)} °C · ${fmt(state.sim.energyWh / 1000, 2)} kWh`;
+      $('#hud-wx').innerHTML = `<b>${desc}</b> · ${fmt(w.temp, 1)} °C · ${fmt(w.wind, 1)} m/s ${compass(w.windDir)} · ${fmt(w.cloudPct, 0)}% cloud`;
+    }
     $('#t-clock').textContent = `${fmtTime(w.t)} ${tzLabel()}`;
   }
   function renderOverview(w) {
@@ -8008,6 +8262,7 @@ void main() {
   // ------------------------------------------------------------------ UI: drawers and panes
   const PANE_TITLES = { site: 'Site', time: 'Weather period', panels: 'Solar arrays', objects: 'Objects', models: 'Irradiance models', shading: 'Shading', meta: 'Meta-learning', world: '3D world', admin: 'Site settings' };
   function openDrawer(name) {
+    if (isUser()) return; // developer panels only
     $('#drawer').hidden = false;
     $('#drawer-title').textContent = PANE_TITLES[name];
     $$('[data-pane]').forEach(s => { s.hidden = s.dataset.pane !== name; });
@@ -8909,6 +9164,8 @@ void main() {
     state.view = v;
     if (state.account && bridge.notify) bridge.notify('view', { view: v });
     if (v !== 'customer') state.devView = v;
+    if (v !== 'twin') userInfo(null);
+    if (window.ArienCustomer) ArienCustomer.viewChanged(v);
     const flat = v === 'design' || v === 'dashboard' || v === 'customer';
     document.body.classList.toggle('view-customer', v === 'customer');
     $('#customer').hidden = v !== 'customer';
@@ -9111,13 +9368,14 @@ void main() {
   function wire() {
     $('#rail').addEventListener('click', (e) => {
       if (e.target.closest('button[data-mode]')) { setUiMode(e.target.closest('button[data-mode]').dataset.mode); return; }
+      if (e.target.closest('button[data-ask]')) { if (window.ArienCustomer) ArienCustomer.toggleAsk(); return; }
       const v = e.target.closest('button[data-view]');
       if (v) { setView(state.view === v.dataset.view ? 'twin' : v.dataset.view); return; }
       const b = e.target.closest('button[data-panel]'); if (!b) return;
-      if (state.view === 'design') setView('twin');
+      if (state.view !== 'twin') setView('twin'); // the panels sit beside the 3D view
       if (state.openPane === b.dataset.panel && !$('#drawer').hidden) closeDrawer(); else openDrawer(b.dataset.panel);
     });
-    $('#cu-back').addEventListener('click', () => setUiMode('customer', true));
+    $('#u-info-close').addEventListener('click', () => userInfo(null));
     $('#btn-forecast').addEventListener('click', async () => { if (await runForecastUi()) toggleDash(true); });
     $('#btn-yield').addEventListener('click', async () => { toggleDash(true); await runYieldUi(); });
     $('#site-save').addEventListener('click', () => saveNamedSite($('#site-name').value));
@@ -9546,7 +9804,7 @@ void main() {
     if (window.ArienDashboard) ArienDashboard.init(dashboardApi());
     if (window.ArienCustomer) ArienCustomer.init(customerApi());
     applyMode(state.mode);
-    whenBooted(() => { if (state.mode === 'customer' && state.view === 'twin' && !/^#(design|dashboard|admin)$/.test(location.hash)) setView('customer'); });
+    whenBooted(() => { if (state.mode === 'customer' && state.view === 'dashboard') setView('customer'); });
     renderSavedSites(); renderResults();
     if (location.hash === '#design' || location.hash === '#dashboard') { const v = location.hash.slice(1); const iv = setInterval(() => { if ($('#boot').classList.contains('gone')) { clearInterval(iv); setView(v); } }, 300); }
     window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v === 'design' || v === 'dashboard') whenBooted(() => setView(v)); });

@@ -186,6 +186,44 @@
   const batteryTable = (B) => ({ head: ['Battery', 'Solar used at home', 'Extra a year', 'Pays back if under'], rows: [['None', pctf(B.base.selfShare), '—', '—']].concat(B.rows.map(r => [kwhf(r.capacity) + ' kWh', pctf(r.selfShare), gbp(r.extraValue), gbp(r.breakEven)])), mark: B.best ? B.rows.indexOf(B.best) + 1 : -1 });
   const storageNote = (ctx, wantsBatt, wantsInv) => [wantsBatt ? `Battery figures come from your year of hourly results and a typical home’s use: power you would have sold at ${nf(ctx.prices.exportPrice, 1)}p is used instead of buying at ${nf(ctx.prices.importPrice, 1)}p. Prices are held flat; battery prices are not included.` : '', wantsInv ? 'Inverter figures use hourly averages, which hide brief peaks.' : ''].filter(Boolean).join(' ');
 
+  /**
+   * Requests that change the plan, like the Design kit's typed requests: add or remove a battery, give its price.
+   * Returns { type: 'battery-add' | 'battery-remove' | 'battery-cost', capacity?, cost? } or null. "What if…" and
+   * "should I…" stay questions (answered with sizes), not changes.
+   */
+  function parseAction(text) {
+    const t = ' ' + String(text || '').toLowerCase().replace(/[’']/g, "'") + ' ';
+    if (!/batter(y|ies)/.test(t)) return null;
+    if (/\b(what if|should i|would|could|is it|how (much|big|many)|which|do i need|worth)\b/.test(t)) return null;
+    const cap = t.match(/(\d+(?:\.\d+)?)\s*-?\s*kwh\b/);
+    const money = t.match(/£\s*(\d[\d,]*(?:\.\d+)?)\s*(k\b)?|(\d[\d,]*(?:\.\d+)?)\s*(k\s*)?(pounds|gbp)\b/);
+    let cost = null;
+    if (money) { cost = Number((money[1] || money[3]).replace(/,/g, '')) * ((money[2] || money[4]) ? 1000 : 1); if (!(cost > 0 && cost < 100000)) cost = null; }
+    const capacity = cap ? Number(cap[1]) : null;
+    if (capacity != null && !(capacity > 0 && capacity <= 60)) return null;
+    if (/\b(remove|take (it |the battery )?out|delete|drop|get rid of|without (a |the )?batter|no batter)/.test(t)) return { type: 'battery-remove' };
+    if (/^\s*(please |ok |okay )?(add|include|fit|install|put( in)?|use|give me|plan( for)?|go (with|for)|let'?s (add|have|go))\b/.test(t) || /\b(to|in|into) (my|the) (plan|design|system)\b/.test(t)) return { type: 'battery-add', capacity, cost };
+    if (cost != null && /\b(cost|costs|price|priced|quote|quoted|paid|pay|is|was)\b/.test(t)) return { type: 'battery-cost', cost };
+    return null;
+  }
+
+  /**
+   * The built-in product guide (src/products.js), filtered to the plan: products with a size (or a stack of up to six
+   * modules) within 0.8–2× the recommended battery; for an inverter-only question, systems that include the panels'
+   * inverter. Alphabetical; at most 10.
+   */
+  function productGuide(P, capacity, inverterOnly) {
+    const fits = (b) => {
+      if (inverterOnly) return b.type !== 'ac-coupled';
+      if (!capacity) return true;
+      const opts = (b.capacity_options || []).slice();
+      if (b.modular && opts.length) { const m = Math.min(...opts); for (let k = 2; k <= 6; k++) opts.push(m * k); } // modules can be stacked
+      return opts.some(c => c >= capacity * 0.8 && c <= capacity * 2);
+    };
+    const items = P.brands.filter(fits).sort((a, b) => a.brand.localeCompare(b.brand)).slice(0, 10);
+    return { checked: P.checkedLabel || P.checked, items, cost: P.cost || null, installer: P.installer || null };
+  }
+
   /** What a question may use: see customer.js for how it is filled in */
   async function answer(question, ctx) {
     const q = String(question || '').trim();
@@ -195,6 +233,8 @@
     const plan = ctx.plan, yr = ctx.year;
     const needPlan = !plan || !plan.panels;
     if (!q) { res.text = 'Type a question, for example “How much will I save?” or “How much power on 12 July?”.'; return res; }
+    const act = parseAction(q);
+    if (act && !needPlan) { res.action = act; res.intent = 'action'; return res; } // the page applies it and says what changed
     if (needPlan && kind !== 'howworks') { res.text = 'There is no solar plan for this site yet, so there is nothing to work out. Once you have placed some panels I can answer questions about what they make and save.'; res.chips = ['How does this work?']; return res; }
 
     // a question about particular dates: simulate them first
@@ -227,7 +267,7 @@
       case 'payback': {
         const p = yr.payback;
         res.text = p ? `Your plan should pay for itself in about **${nf(p, 1)} years**. After ${nf(yr.lifetime)} years you would be about **${gbp(yr.net)}** better off.` : `With these prices the plan does not quite pay for itself within ${nf(yr.lifetime)} years. An installer’s quote or a larger self-use share could change that.`;
-        res.note = `Based on an installed cost of about ${gbp(yr.capex)}. Prices are in the details under “How this is worked out”.`;
+        res.note = yr.batteryNoCost ? 'This includes the battery’s savings but not its price. Tell me what you were quoted, for example “the battery costs £3,500”, and I will include it.' : `Based on an installed cost of about ${gbp(yr.capex)}. Prices are in the details under “How this is worked out”.`;
         res.chips = ['How much will I save?', 'What if I add a battery?']; break;
       }
       case 'co2': {
@@ -257,7 +297,13 @@
         if (st && /capacit|size|how big|system/.test(q.toLowerCase())) { res.text = storageText(st, ctx, true, true).join(' '); res.table = batteryTable(st.battery); res.note = storageNote(ctx, true, true); }
         else res.text = st ? `For your plan the sizes to look for are ${B ? `a **${nf(B.capacity, B.capacity % 1 ? 1 : 0)} kWh battery** and ` : ''}a **${nf(I.size, I.size % 1 ? 2 : 0)} kW ${B ? 'hybrid ' : ''}inverter**${B ? ' (one box that runs the panels and the battery)' : ''}.` : 'I can look up brands that suit your plan.';
         res.ai = 'products';
-        res.chips = ['What if I add a battery?', 'What size inverter do I need?'];
+        if (ctx.products && ctx.products.brands && ctx.products.brands.length) {
+          const g = productGuide(ctx.products, B ? B.capacity : null, /inverter/i.test(q) && !/batter/i.test(q));
+          res.guide = g;
+          res.text += ` These brands make ${B ? 'batteries and hybrid inverters' : 'hybrid inverters'} in ${B ? 'that size' : 'those sizes'} and are fitted by UK installers. They are in alphabetical order: ARIEN does not recommend one over another.`;
+          res.note = [`Details from each maker’s website, checked ${g.checked}.`, g.cost ? `Typical installed cost: ${g.cost.text} (${g.cost.source}, ${g.cost.date}).` : '', 'Prices and availability change: get two or three quotes from MCS-certified installers.'].filter(Boolean).join(' ');
+        }
+        res.chips = ['Add a battery to my plan', 'What size inverter do I need?'];
         break;
       }
       case 'selfuse': {
@@ -331,7 +377,7 @@
   }
   const SUGGESTED = ['How much will I save?', 'How long until it pays for itself?', 'How much power will I make tomorrow?', 'How much did my panels make last July?', 'Does shade matter?', 'When should I run the dishwasher?', 'What if I add a battery?', 'Which battery and inverter brands would suit me?', 'How does this work?'];
 
-  const api = { parseWhen, intent, answer, labelRange, SUGGESTED, KIND_NOTE, kindOf, verbFor: (range, now, off = 0) => verb(range, todayOf(now, off)) };
+  const api = { parseWhen, intent, answer, parseAction, productGuide, labelRange, SUGGESTED, KIND_NOTE, kindOf, verbFor: (range, now, off = 0) => verb(range, todayOf(now, off)) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ArienAsk = api;
 })(typeof window !== 'undefined' ? window : globalThis);

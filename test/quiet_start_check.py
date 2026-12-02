@@ -50,7 +50,7 @@ def run(b, tag, world, query=''):
                  toasts: [...document.querySelectorAll('.toast')].map(t => t.textContent.trim()).join(' | ') }; }''')
     page.screenshot(path=str(OUT / f'{tag}-1-open.png'))
     # the live site opens in Customer mode; Alt+M gives the developer view
-    st['customer'] = page.evaluate('() => __arien.state.mode === "customer" && __arien.state.view === "customer" && getComputedStyle(document.getElementById("rail")).display === "none"')
+    st['customer'] = page.evaluate('() => __arien.state.mode === "customer" && __arien.state.view === "twin" && getComputedStyle(document.querySelector("#rail button[data-panel=world]")).display === "none" && getComputedStyle(document.querySelector("#rail button[data-view=customer]")).display !== "none"')
     if st['customer']: page.keyboard.press('Alt+KeyM'); time.sleep(0.6)
     st['dev'] = page.evaluate('() => __arien.state.mode === "dev" && getComputedStyle(document.getElementById("rail")).display !== "none"')
     # World -> Connect still opens the full setup card

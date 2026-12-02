@@ -525,17 +525,31 @@ button.day-chip:focus-visible { outline: 2px solid var(--sun); outline-offset: 2
 
 /* ===================================================================== Customer mode
    The plain-language view for homeowners. Developer controls (rail, drawers) are hidden; Alt+M switches. */
-body.mode-customer { --rail: 0px; }
-body.mode-customer #rail { display: none !important; }
-#cu-back { display: none; }
-body.mode-customer:not(.view-customer) #cu-back { display: inline-flex; }
-body:has(#boot:not(.gone)) #cu-back { display: none !important; }
-#cu-back { position: absolute; z-index: 40; top: max(10px, env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); align-items: center; gap: 6px; padding: 8px 16px; border-radius: 999px;
-  border: 1px solid var(--sun); background: rgba(16, 26, 33, 0.94); color: var(--sun); font: 600 13px var(--f-body); cursor: pointer; box-shadow: var(--shadow); }
-#cu-back:hover { background: rgba(243, 178, 60, 0.16); }
+/* which controls each mode shows */
+body.mode-customer .dev-only { display: none !important; }
+body:not(.mode-customer) .user-only { display: none !important; }
+#rail .mode-switch { border: 1px dashed var(--line-strong); border-radius: 10px; }
+#rail .mode-switch span { font-size: 9.5px; }
+/* user mode: what was clicked in 3D */
+#u-info { position: absolute; z-index: 22; top: max(12px, env(safe-area-inset-top, 0px)); left: calc(var(--rail) + 12px); width: min(300px, calc(100% - var(--rail) - 24px)); padding: 12px 14px; border-radius: 12px; background: rgba(15, 24, 31, 0.95); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 13.5px; }
+#u-info[hidden] { display: none; }
+#u-info header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+#u-info h3 { margin: 0 0 4px; font: 600 16px/1.2 var(--f-display); letter-spacing: 0.03em; }
+#u-info p { margin: 2px 0; color: var(--fg); line-height: 1.4; }
+#u-info .u-info-foot { margin-top: 8px; color: var(--muted); font-size: 12px; }
+/* the Ask panel beside the 3D view and the planner */
+#ask-panel { position: absolute; z-index: 24; top: max(10px, env(safe-area-inset-top, 0px)); bottom: calc(var(--timebar) + 10px); right: max(10px, env(safe-area-inset-right, 0px)); width: min(420px, calc(100% - var(--rail) - 20px));
+  display: flex; flex-direction: column; background: #0f181f; border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+#ask-panel[hidden] { display: none; }
+body.view-flat #ask-panel { bottom: 10px; }
+#ask-panel .ask-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; }
+#ask-panel .cu-log { flex: 1; max-height: none; min-height: 60px; }
+#ask-panel .cu-log:empty { display: flex; }
+#ask-panel .cu-msg { max-width: 94%; }
+#ask-panel .ask-intro { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
 body.view-flat.view-customer #toasts { bottom: 24px; }
 
-#customer { position: absolute; inset: 0; z-index: 18; display: flex; flex-direction: column; background:
+#customer { position: absolute; top: 0; bottom: 0; right: 0; left: var(--rail); z-index: 18; display: flex; flex-direction: column; background:
   radial-gradient(1200px 520px at 85% -10%, rgba(243, 178, 60, 0.10), transparent 60%), radial-gradient(900px 600px at -10% 110%, rgba(108, 195, 232, 0.07), transparent 60%), var(--ground); }
 #customer[hidden] { display: none; }
 .cu-head { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 14px max(22px, calc((100% - 1180px) / 2)) 12px; border-bottom: 1px solid var(--line); background: rgba(12, 20, 26, 0.7); }
@@ -667,6 +681,7 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
   .cu-row, .cu-sim { grid-template-columns: minmax(0, 1fr); }
   .cu-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@media (max-width: 760px) { #customer { left: 0; bottom: calc(58px + env(safe-area-inset-bottom, 0px)); } #ask-panel { left: 8px; right: 8px; width: auto; bottom: calc(58px + env(safe-area-inset-bottom, 0px) + 8px); } #u-info { left: 8px; } }
 @media (max-width: 560px) {
   .cu-head { padding: 10px 16px; gap: 10px; } .cu-logo { display: none; }
   .cu-body { padding: 14px 12px 6px; gap: 12px; } .cu-card { padding: 14px; border-radius: 12px; }
@@ -690,3 +705,7 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
 .cu-sources ol { margin: 2px 0 0; padding-left: 18px; }
 .cu-sources a { color: var(--sky); text-decoration: none; overflow-wrap: anywhere; } .cu-sources a:hover { text-decoration: underline; }
 .cu-sources small { color: var(--dim); }
+.cu-guide { margin: 6px 0 4px; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.cu-guide a { color: var(--sky); text-decoration: none; } .cu-guide a:hover { text-decoration: underline; }
+.cu-guide span { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.cu-handoff { display: inline-block; margin-top: 6px; font-size: 12.5px; text-align: left; }

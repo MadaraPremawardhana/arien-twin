@@ -88,7 +88,8 @@
   function cashflow(inp) {
     const a = { ...DEFAULTS, ...(inp.assumptions || {}) };
     const kwp = inp.kwp;
-    const capex = a.totalCostOverride != null && a.totalCostOverride > 0 ? a.totalCostOverride : kwp * (a.costPerKwp > 0 ? a.costPerKwp : costPerKwpFor(kwp));
+    const capex = (a.totalCostOverride != null && a.totalCostOverride > 0 ? a.totalCostOverride : kwp * (a.costPerKwp > 0 ? a.costPerKwp : costPerKwpFor(kwp)))
+      + (a.battery && a.battery.cost > 0 ? a.battery.cost : 0); // a battery added in the plan, at the price the homeowner gave
     const ac1 = inp.annualDcKWh * (1 - a.systemLosses / 100);
     const share = a.selfUseOverride != null ? a.selfUseOverride / 100 : inp.selfUseShare;
     const years = []; let cum = -capex, payback = null;
