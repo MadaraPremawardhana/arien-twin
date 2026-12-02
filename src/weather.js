@@ -64,7 +64,7 @@
     const time = (h.time || []).map(t => t * 1000);
     const s = {
       source: MODES[opts.mode].label + (opts.mode === 'previous' ? ` (issued ${opts.leadDays} day${opts.leadDays > 1 ? 's' : ''} before)` : ''),
-      mode: opts.mode, lat: json.latitude, lon: json.longitude, elevation: json.elevation,
+      mode: opts.mode, lat: json.latitude, lon: json.longitude, elevation: json.elevation, tzName: json.timezone || null,
       utcOffset: json.utc_offset_seconds || 0, tz: json.timezone_abbreviation || json.timezone || 'UTC',
       time,
       temp: get('temperature_2m'), cloud: get('cloud_cover'), precip: get('precipitation'), rain: null, snow: get('snowfall'),

@@ -365,6 +365,9 @@
       const key = [S.yieldRes && S.yieldRes.at, S.yieldRes && S.yieldRes.stale, S.forecastRes && S.forecastRes.at, S.forecastRes && S.forecastRes.stale, S.arrays.length].join('|');
       if (key !== lastKey) { lastKey = key; render(); }
     },
+    metrics: () => compute(), compassWord,
+    /** The figures the dashboard shows (annual production, savings, payback, CO2, monthly, shading), or null before results */
+    metrics: () => (S && S.yieldRes && S.yieldRes.hourly ? compute() : null),
     _compute: () => compute(), _reportData: () => { const m = compute(); return m && reportData(m); }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

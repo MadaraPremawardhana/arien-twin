@@ -96,6 +96,7 @@
     <button data-panel="meta" title="Meta-learning (7)"><svg><use href="#i-meta"/></svg><span>Meta</span></button>
     <button data-view="dashboard" title="Dashboard: savings, forecast, report" aria-pressed="false"><svg><use href="#i-dash"/></svg><span>Dashboard</span></button>
     <span class="rail-gap"></span>
+    <button data-mode="customer" title="Customer view (Alt+M)"><svg><use href="#i-eye"/></svg><span>Customer</span></button>
     <button data-panel="world" title="3D world and keys (8)"><svg><use href="#i-world"/></svg><span>World</span></button>
   </nav>
 
@@ -560,6 +561,22 @@
       <footer class="db-foot" id="db-foot"></footer></div>
   </section>
 
+  <section id="customer" hidden aria-label="Your solar plan">
+    <header class="cu-head">
+      <img class="cu-logo" src="@@LOGO@@" alt="ARIEN" width="104" height="22">
+      <div class="cu-title"><h2 id="cu-site">Your solar plan</h2><p id="cu-sub"></p></div>
+      <div class="cu-actions">
+        <label class="db-site-pick" id="cu-site-pick-wrap" hidden><span>Site</span><select id="cu-site-pick" aria-label="Choose a site"></select></label>
+        <button class="btn" id="cu-edit" type="button"><svg><use href="#i-design"/></svg>Change my design</button>
+        <button class="btn" id="cu-3d" type="button"><svg><use href="#i-panels"/></svg>See it in 3D</button>
+      </div>
+    </header>
+    <div class="cu-scroll"><div class="cu-body" id="cu-body"></div>
+      <footer class="cu-foot"><span id="cu-foot-text"></span><button class="link" id="cu-dev" type="button" title="Switch to the developer view (Alt+M)">Developer view</button></footer></div>
+  </section>
+
+  <button id="cu-back" type="button">&larr; My solar plan</button>
+
   <div id="modebar" hidden><span id="modebar-text"></span> <button id="modebar-done" type="button" hidden disabled>Finish</button> <kbd>Esc</kbd> to cancel</div>
   <div id="toasts" aria-live="polite"></div>
   <div id="boot">
@@ -627,6 +644,8 @@
 <script>/*@@CHARTS@@*/</script>
 <script>/*@@FINANCE@@*/</script>
 <script>/*@@DASHBOARD@@*/</script>
+<script>/*@@ASK@@*/</script>
+<script>/*@@CUSTOMER@@*/</script>
 <script>/*@@REPORT@@*/</script>
 <script>/*@@ACCOUNT@@*/</script>
 <script>/*@@APP@@*/</script>

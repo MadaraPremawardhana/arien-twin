@@ -41,6 +41,7 @@
     sim: { lastT: null, T: {}, energyWh: 0, lastW: null, lastRes: null, playing: false },
     shade: { dirty: true, lastSun: null, trans: [], traces: null, useTiles: false, profiles: {}, step: 10, scope: 'array',
       samples: 1, channels: { panels: true, objects: true }, showTraces: false },
+    mode: initialMode(), devView: 'twin',
     run: null, placing: null, zones: [], designName: '', view: 'twin', forecastRes: null, yieldRes: null, yearWx: null,
     finance: {}
   };
@@ -52,7 +53,10 @@
   const vis = { wind: [0, 0], flash: 0, lastReal: performance.now(), lastSimT: null };
 
   // ------------------------------------------------------------------ utilities
+  /** Hints that point at developer controls (panels, the rail, models): not shown to customers */
+  const DEV_HINT = /\b(panel\b|World →|Weather panel|Arrays panel|HUD|Click an item|fast-forward|Fast-forward|press play|Press play|USM-1|steps ×|model|Demo scene)/;
   function toast(msg, kind = 'info', ms = 4500) {
+    if (state.mode === 'customer' && state.view !== 'design' && state.view !== 'dashboard' && kind !== 'err' && DEV_HINT.test(String(msg))) return;
     const el = document.createElement('div');
     el.className = 'toast ' + kind; el.textContent = msg;
     $('#toasts').appendChild(el);
@@ -846,7 +850,29 @@
     if (state.sel.kind === 'array') buildArrayPrimitive(it); else if (ds) rebuildObjectSoon(it); else updateObjectMatrix(it);
     state.shade.dirty = true; clearProfiles(it); state.run = null; fillEditors(); saveSoon(); simulateNow(true); drawSunPath(); designChanged();
   }
+  // ------------------------------------------------------------------ Customer and Developer modes
+  /** Customer mode shows the plain overview; Developer mode is the full studio. The last choice is remembered in this browser; a copy opened from a file starts in Developer mode */
+  function initialMode() {
+    const q = new URLSearchParams(location.search).get('mode');
+    if (q === 'dev' || q === 'customer') return q;
+    if (location.hash === '#admin' || location.hash === '#setup' || location.hash === '#dev') return 'dev';
+    try { const m = localStorage.getItem('arien-twin-mode'); if (m === 'dev' || m === 'customer') return m; } catch (e) { /* storage blocked */ }
+    return location.protocol === 'file:' ? 'dev' : 'customer';
+  }
+  function applyMode(m) { document.body.classList.toggle('mode-customer', m === 'customer'); document.body.classList.toggle('mode-dev', m === 'dev'); }
+  function setUiMode(m, silent) {
+    if (m !== 'dev' && m !== 'customer') return;
+    state.mode = m; applyMode(m);
+    try { localStorage.setItem('arien-twin-mode', m); } catch (e) { /* storage blocked */ }
+    if (!$('#boot').classList.contains('gone')) return; // the view follows once the app is up
+    if (m === 'customer') { if (state.placing) stopPlacing(); closeDrawer(); setView('customer'); }
+    else if (state.view === 'customer') setView(state.devView || 'twin');
+    if (!silent) toast(m === 'customer' ? 'Customer view. Press Alt+M for the developer view.' : 'Developer view. Press Alt+M for the customer view.', 'info', 2600);
+  }
+  const toggleMode = () => setUiMode(state.mode === 'customer' ? 'dev' : 'customer');
+
   function onKey(e) {
+    if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyM') { e.preventDefault(); toggleMode(); return; }
     if (inputTarget(e)) { if (e.key === 'Escape') e.target.blur(); return; }
     if (!viewer || !$('#boot').classList.contains('gone') || state.view !== 'twin') return;
     const k = e.key;
@@ -2036,7 +2062,7 @@ void main() {
   /** Open a saved site in a view ('design', 'twin' or 'dashboard'), asking first if the open design has unsaved changes */
   function switchSite(id, view = 'design', onCancel) {
     if (state.account ? id === state.accountSiteId && !state.accountDirty : (listSites().find(x => x.id === id) || {}).name === state.designName && !designUnsaved()) {
-      setView(view); if (view === 'dashboard' && window.ArienDashboard) ArienDashboard.show(); return;
+      setView(view); if (view === 'dashboard' && window.ArienDashboard) ArienDashboard.show(); if (view === 'customer' && window.ArienCustomer) ArienCustomer.show(); return;
     }
     confirmLeave(async () => {
       stashResults();
@@ -2045,6 +2071,7 @@ void main() {
       restoreResults(id);
       if (view === 'twin') flyToDesign(1.2);
       if (view === 'dashboard' && window.ArienDashboard) ArienDashboard.show();
+      if (view === 'customer' && window.ArienCustomer) ArienCustomer.show();
     }, 'switching site', 'switch', onCancel);
   }
   function deleteNamedSite(id) {
@@ -2315,6 +2342,123 @@ void main() {
       shadingBy: Object.entries(lostBy).map(([key, kwh]) => ({ key, label: hitterLabel(key), kwh: kwh * scale })).filter(r => r.kwh > 0.01).sort((a, b) => b.kwh - a.kwh),
       unshadedTotal: unshaded[k] * scale, samples: state.shade.samples };
   }
+  // ------------------------------------------------------------------ any dates, hour by hour (Customer view)
+  const tzName = () => (state.wx.series && state.wx.series.tzName) || (state.yearWx && state.yearWx.tzName) || null;
+  const tzFormats = {};
+  /** The site's clock offset from UTC (ms) at time t, with daylight saving when the weather service named the time zone */
+  function offsetAt(t) {
+    const name = tzName();
+    if (name) {
+      try {
+        const f = tzFormats[name] || (tzFormats[name] = new Intl.DateTimeFormat('en-GB', { timeZone: name, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }));
+        const p = {}; f.formatToParts(new Date(t)).forEach(x => { p[x.type] = +x.value; });
+        return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(t / 1000) * 1000;
+      } catch (e) { /* unknown zone name: use the fixed offset */ }
+    }
+    return utcOffset();
+  }
+  const localIso = (t) => new Date(t + offsetAt(t)).toISOString().slice(0, 10);
+  /** UTC ms of local midnight at the start of YYYY-MM-DD */
+  function localMidnight(iso) { const base = Date.parse(iso + 'T00:00:00Z'); return base - offsetAt(base - offsetAt(base)); }
+  const addDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+  const designSig = () => [state.live, state.site.lat.toFixed(4), state.site.lon.toFixed(4), state.shade.useTiles ? 1 : 0,
+    state.arrays.map(a => [a.id, a.x, a.y, a.z, a.tilt, a.azimuth, a.rows, a.cols, a.panelModel, a.landscape ? 1 : 0, a.mountHeight].join(',')).join(';'),
+    state.objects.map(o => [o.id, o.type, o.x, o.y, o.heading, o.porosity, o.dims && o.dims.length, o.dims && o.dims.width, o.dims && o.dims.height, o.poly ? o.poly.length : 0].join(',')).join(';')].join('|');
+  const rangeMemo = new Map();
+  const RANGE_FIRST = '1950-01-01';
+  /**
+   * Power from the current design for any dates, hour by hour. Recorded weather for the past (ERA5 or archived forecasts),
+   * the 7-day forecast for the coming week, and for dates beyond that the weather of the same dates in the last 12 months
+   * ("typical" weather: a guide, not a forecast). Returns { start, end, days:[{date, t0, kwh, kind, cloud, peakKw, peakAt}], hours:{t0, kw[], cloud[]}, kwh, sources[] }.
+   */
+  async function simulateRange(startIso, endIso, onStatus) {
+    const say = onStatus || (() => {});
+    if (!state.arrays.length) throw new Error('there is no solar plan for this site yet');
+    const okIso = (s) => /^\d{4}-\d\d-\d\d$/.test(s) && !isNaN(Date.parse(s + 'T00:00:00Z'));
+    if (!okIso(startIso) || !okIso(endIso)) throw new Error('those dates are not valid');
+    if (endIso < startIso) throw new Error('the end date is before the start date');
+    if (startIso < RANGE_FIRST) throw new Error('weather records here start in 1950');
+    const nDays = (Date.parse(endIso) - Date.parse(startIso)) / 86400000 + 1;
+    if (nDays > 366) throw new Error('please choose 12 months or fewer');
+    const nowT = Date.now(), todayIso = localIso(nowT);
+    if (endIso > addDays(todayIso, 365 * 3)) throw new Error('that is too far ahead; choose dates within three years');
+    const sig = designSig(), memoKey = sig + '#' + startIso + '#' + endIso + '#' + todayIso;
+    if (rangeMemo.has(memoKey)) return rangeMemo.get(memoKey);
+    for (const k of [...rangeMemo.keys()]) if (!k.startsWith(sig + '#')) rangeMemo.delete(k);
+    say('Getting your solar results ready…');
+    if (!(await ensureResults())) throw new Error('your solar results are not ready');
+    const y = state.yieldRes, f = state.forecastRes, ys = state.yearWx;
+    const HR = 3600000, L0 = localMidnight(startIso), L1 = localMidnight(addDays(endIso, 1));
+    const nH = Math.round((L1 - L0) / HR) + 1;
+    const sum = new Float64Array(nH), cnt = new Uint16Array(nH), csum = new Float64Array(nH), ccnt = new Uint16Array(nH);
+    const put = (t, kw, cloud) => { const k = Math.floor((t - L0) / HR); if (k < 0 || k >= nH) return; sum[k] += kw; cnt[k]++; if (cloud != null) { csum[k] += cloud; ccnt[k]++; } };
+    const sources = [], days = [];
+    for (let d = 0; d < nDays; d++) days.push({ iso: addDays(startIso, d), kind: null });
+    const fcFirst = f && f.series && f.series.times.length ? f.series.times[0] : Infinity, fcLast = f && f.series && f.series.times.length ? f.series.times[f.series.times.length - 1] : -Infinity;
+    const yFirst = y.hourly.times[0] - HR, yLast = y.hourly.times[y.hourly.times.length - 1];
+    const needFetch = [];
+    days.forEach(day => {
+      const a = localMidnight(day.iso), b = localMidnight(addDays(day.iso, 1));
+      if (a >= fcFirst - 60000 && b <= fcLast + HR + 60000) day.kind = 'forecast', day.src = 'forecast';
+      else if (a >= yFirst && b <= yLast + 1) day.kind = 'recorded', day.src = 'year';
+      else if (a >= nowT) day.kind = 'typical', day.src = 'typical';
+      else { day.kind = 'recorded'; day.src = 'fetch'; needFetch.push(day.iso); }
+    });
+    const dc = []; // [t (hour middle), kW DC, cloud %, kind]
+    const useYear = (i, shift, kind) => { const t = y.hourly.times[i] - HR / 2 + shift; dc.push([t, y.hourly.kwh[i], ys && ys.cloud ? ys.cloud[i] : null, kind]); };
+    // recorded days inside the last 12 months, and typical days for dates beyond the forecast
+    const yearDays = new Map(); // local date -> hour indices of the 12-month run
+    y.hourly.times.forEach((t, i) => { const iso = localIso(t - HR / 2); (yearDays.get(iso) || yearDays.set(iso, []).get(iso)).push(i); });
+    days.forEach(day => {
+      if (day.src === 'year') (yearDays.get(day.iso) || []).forEach(i => useYear(i, 0, 'recorded'));
+      else if (day.src === 'typical') {
+        const [Y, M, D] = day.iso.split('-').map(Number); let src = null;
+        for (let yy = Y - 1; yy >= Y - 4 && !src; yy--) { let dd = D; if (M === 2 && D === 29) dd = 28; const iso = `${yy}-${String(M).padStart(2, '0')}-${String(dd).padStart(2, '0')}`; if (yearDays.has(iso)) src = iso; }
+        if (!src) { // beyond the 12 months of weather: the nearest date in them
+          let best = null;
+          yearDays.forEach((idx, iso) => { const dist = Math.abs(Date.parse('2001' + iso.slice(4) + 'T00:00:00Z') - Date.parse('2001' + day.iso.slice(4) + 'T00:00:00Z')); if (!best || dist < best.dist) best = { iso, dist }; });
+          src = best && best.iso;
+        }
+        if (src) { const shift = localMidnight(day.iso) - localMidnight(src); (yearDays.get(src) || []).forEach(i => useYear(i, shift, 'typical')); }
+      }
+    });
+    // the 7-day forecast
+    if (f && f.series) f.series.times.forEach((t, i) => { const iso = localIso(t); const day = days.find(x => x.iso === iso); if (day && day.src === 'forecast') dc.push([t + 450000, f.series.kw[i], f.series.cloud ? f.series.cloud[i] : null, 'forecast']); });
+    // recorded days outside the last 12 months (older, or the last few days that ERA5 has not published yet)
+    if (needFetch.length) {
+      const cutoff = addDays(todayIso, -7), groups = [[needFetch.filter(d => d <= cutoff), 'era5'], [needFetch.filter(d => d > cutoff), 'historical']];
+      for (const [list, mode] of groups) {
+        if (!list.length) continue;
+        say(mode === 'era5' ? 'Fetching the recorded weather for those dates…' : 'Fetching the recorded weather for the last few days…');
+        const s = await WX.fetchSeries({ mode, lat: state.site.lat, lon: state.site.lon, apiKey: state.wx.apiKey || '', cacheBase: weatherCacheBase(), start: list[0], end: list[list.length - 1],
+          onRetry: (n, max, code) => say(`The weather service is busy (HTTP ${code}). Trying again (${n} of ${max})…`) });
+        say('Working out the power hour by hour…');
+        const r = await runYield(s, (p) => say(`Working out the power hour by hour… ${Math.round(p * 100)}%`), { quiet: true, keys: [state.live] });
+        sources.push(s.source + (s.fromCache ? ' (site cache)' : ''));
+        r.hourly.times.forEach((t, i) => { const iso = localIso(t - HR / 2); if (list.includes(iso)) dc.push([t - HR / 2, r.hourly.kwh[i], s.cloud ? s.cloud[i] : null, 'recorded']); });
+      }
+    }
+    const losses = 1 - finAssume().systemLosses / 100;
+    dc.forEach(([t, kw, cl]) => put(t, kw * losses, cl));
+    const kw = new Array(nH), cloud = new Array(nH);
+    for (let k = 0; k < nH; k++) { kw[k] = cnt[k] ? sum[k] / cnt[k] : 0; cloud[k] = ccnt[k] ? csum[k] / ccnt[k] : null; }
+    const out = { start: startIso, end: endIso, days: [], hours: { t0: L0, kw, cloud }, kwh: 0, sources: [], model: state.live, at: nowT };
+    days.forEach(day => {
+      const a = Math.round((localMidnight(day.iso) - L0) / HR), b = Math.round((localMidnight(addDays(day.iso, 1)) - L0) / HR);
+      let kwh = 0, pk = 0, pkAt = null, cs = 0, cn = 0;
+      for (let k = a; k < b && k < nH; k++) { kwh += kw[k]; if (kw[k] > pk) { pk = kw[k]; pkAt = L0 + (k + 0.5) * HR; } if (kw[k] > 0.01 && cloud[k] != null) { cs += cloud[k]; cn++; } }
+      out.days.push({ date: day.iso, t0: localMidnight(day.iso), t1: localMidnight(addDays(day.iso, 1)), kwh, kind: day.kind, cloud: cn ? cs / cn : null, peakKw: pk, peakAt: pkAt });
+      out.kwh += kwh;
+    });
+    const kinds = new Set(days.map(d => d.kind));
+    if (kinds.has('forecast')) sources.push('7-day forecast: ' + (f.source || 'Open-Meteo') + (f.cached ? ' (site cache)' : ''));
+    if (days.some(d => d.src === 'year')) sources.push('recorded weather (ERA5 reanalysis via Open-Meteo.com)');
+    if (kinds.has('typical')) sources.push('typical weather: the same dates in the last 12 months');
+    out.sources = [...new Set(sources)];
+    rangeMemo.set(memoKey, out);
+    return out;
+  }
+
   /** Annual beam-shading loss under clear skies (Kasten, N = 0) on the 21st of each month: quick, for the planner */
   function quickShadingLoss() {
     if (!state.arrays.length) return null;
@@ -2386,6 +2530,8 @@ void main() {
       drawResultCharts(el);
     });
     if (window.ArienDashboard) ArienDashboard.refresh();
+    if (window.ArienCustomer) ArienCustomer.refresh();
+    if (window.ArienCustomer) ArienCustomer.refresh();
   }
   function drawResultCharts(el) {
     if (!window.ArienCharts) return;
@@ -2402,7 +2548,10 @@ void main() {
     if (v === state.view) return;
     state.view = v;
     if (state.account && bridge.notify) bridge.notify('view', { view: v });
-    const flat = v === 'design' || v === 'dashboard';
+    if (v !== 'customer') state.devView = v;
+    const flat = v === 'design' || v === 'dashboard' || v === 'customer';
+    document.body.classList.toggle('view-customer', v === 'customer');
+    $('#customer').hidden = v !== 'customer';
     document.body.classList.toggle('view-design', v === 'design');
     document.body.classList.toggle('view-dashboard', v === 'dashboard');
     document.body.classList.toggle('view-flat', flat);
@@ -2414,7 +2563,9 @@ void main() {
       if (viewer) viewer.useDefaultRenderLoop = false; // the globe is hidden: save the GPU
       if (v === 'design') { if (window.ArienPlanner) ArienPlanner.show(); if (state.quickLoss == null) updateQuickLoss(0); }
       if (v === 'dashboard' && window.ArienDashboard) ArienDashboard.show();
-      if (location.hash !== '#' + v) history.replaceState(null, '', '#' + v);
+      if (v === 'customer' && window.ArienCustomer) ArienCustomer.show();
+      const want = v === 'customer' ? '' : '#' + v;
+      if (location.hash !== want && !(want === '' && location.hash === '')) history.replaceState(null, '', want || location.pathname + location.search);
     } else {
       if (viewer) { viewer.useDefaultRenderLoop = true; viewer.resize(); }
       if (state.site.groundPending && viewer) state.siteSettle = settleSite();
@@ -2463,6 +2614,41 @@ void main() {
     };
   }
 
+
+  // ------------------------------------------------------------------ what the Customer view draws and asks
+  /** The site from above: every panel as a rectangle, objects as outlines with their heights, roof zones (ENU metres, x east, y north) */
+  function customerPlan() {
+    const panels = [], arrays = state.arrays.map((a, ai) => {
+      const g = geoms.get(a.id) || geomFor(a);
+      g.panels.forEach((p, pi) => panels.push({ ai, pi, pts: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [p.c[0] + p.u[0] * p.hu * i + p.v[0] * p.hv * j, p.c[1] + p.u[1] * p.hu * i + p.v[1] * p.hv * j]) }));
+      return { id: a.id, azimuth: a.azimuth, tilt: a.tilt };
+    });
+    const objects = state.objects.map(o => {
+      const T = PH.OBJECT_TYPES[o.type] || {}, fp = PH.footprintWorld(o), round = !fp && (o.type === 'tree' || o.type === 'conifer' || o.type === 'pole');
+      let pts = fp;
+      if (!fp && !round) { const h = -o.heading * Math.PI / 180, c = Math.cos(h), sn = Math.sin(h), hl = o.dims.length / 2, hw = (o.dims.width ?? o.dims.length) / 2; pts = [[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]].map(([x, y]) => [o.x + x * c - y * sn, o.y + x * sn + y * c]); }
+      return { id: o.id, type: o.type, label: PH.objectLabel(o), category: T.category || 'obstacle', height: o.dims.height, round: round ? { c: [o.x, o.y], r: Math.max(0.3, o.dims.length / 2) } : null, pts: round ? null : pts, porous: !!T.porous };
+    });
+    return { panels, arrays, objects, zones: state.zones.map(z => ({ name: z.name, poly: z.poly })) };
+  }
+  let sunGeoms = null, sunSigSeen = '';
+  /** The sun at time t and which panels it lights: { alt, az (radians), lit[array][panel] = {lit 0–1, facing} } */
+  function customerSun(t) {
+    const sun = PH.solarPosition(t, state.site.lat, state.site.lon), sunVec = PH.sunVectorENU(sun.alt, sun.az);
+    const sig = designSig(); if (sig !== sunSigSeen || !sunGeoms) { sunGeoms = state.arrays.map(a => PH.buildArrayGeometry({ ...a, cellsX: Math.min(a.cellsX, 3), cellsY: Math.min(a.cellsY, 3) })); sunSigSeen = sig; }
+    const up = sun.alt > 0.005, tr = up ? PH.traceCells(sunGeoms, state.objects, sunVec, sun, horizonFn(), { ...traceOpts(), detail: false }) : null;
+    const lit = sunGeoms.map((g, gi) => { let k = 0; return g.panels.map(p => { const n = p.cells.length; let sum = 0; if (tr) for (let c = 0; c < n; c++) sum += tr[gi].trans[k + c]; k += n; return { lit: n ? sum / n : 0, facing: up && PH.cosIncidence(sunVec, p.n) > 0 }; }); });
+    return { alt: sun.alt, az: sun.az, up, lit };
+  }
+  function customerApi() {
+    return { ...dashboardApi(), simulateRange, offsetAt, localIso, localMidnight, plan: customerPlan, sunAt: customerSun, finAssume,
+      goDesign: () => setView('design'), go3D: () => { setView('twin'); flyToDesign(1.2); },
+      goDev: () => setUiMode('dev'), designGen: designSig,
+      sourceNote: () => {
+        const f = state.forecastRes, y = state.yieldRes;
+        return { model: modelLabel(state.live), forecast: f ? f.source : null, year: y ? y.source : null, cells: state.arrays.reduce((t, a) => t + cellCount(a), 0), objects: state.objects.length, tiles: !!state.shade.useTiles };
+      } };
+  }
 
   /** After the site moved in the planner: fly there and read the ground height */
   async function settleSite() {
@@ -2557,12 +2743,14 @@ void main() {
   let wxSetMode = () => {};
   function wire() {
     $('#rail').addEventListener('click', (e) => {
+      if (e.target.closest('button[data-mode]')) { setUiMode(e.target.closest('button[data-mode]').dataset.mode); return; }
       const v = e.target.closest('button[data-view]');
       if (v) { setView(state.view === v.dataset.view ? 'twin' : v.dataset.view); return; }
       const b = e.target.closest('button[data-panel]'); if (!b) return;
       if (state.view === 'design') setView('twin');
       if (state.openPane === b.dataset.panel && !$('#drawer').hidden) closeDrawer(); else openDrawer(b.dataset.panel);
     });
+    $('#cu-back').addEventListener('click', () => setUiMode('customer', true));
     $('#btn-forecast').addEventListener('click', async () => { if (await runForecastUi()) toggleDash(true); });
     $('#btn-yield').addEventListener('click', async () => { toggleDash(true); await runYieldUi(); });
     $('#site-save').addEventListener('click', () => saveNamedSite($('#site-name').value));
@@ -2980,12 +3168,15 @@ void main() {
     wire(); initSetup(); initAdmin(); buildModelPane2(); renderSiteFacts(); updateSiteSearchAvailability();
     if (window.ArienPlanner) ArienPlanner.init(plannerApi());
     if (window.ArienDashboard) ArienDashboard.init(dashboardApi());
+    if (window.ArienCustomer) ArienCustomer.init(customerApi());
+    applyMode(state.mode);
+    whenBooted(() => { if (state.mode === 'customer' && state.view === 'twin' && !/^#(design|dashboard|admin)$/.test(location.hash)) setView('customer'); });
     renderSavedSites(); renderResults();
     if (location.hash === '#design' || location.hash === '#dashboard') { const v = location.hash.slice(1); const iv = setInterval(() => { if ($('#boot').classList.contains('gone')) { clearInterval(iv); setView(v); } }, 300); }
     window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v === 'design' || v === 'dashboard') whenBooted(() => setView(v)); });
     if (start) whenBooted(async () => { await goToSite(start.lat, start.lon, start.name); state.accountSiteId = null; state.accountDirty = false; if (state.view === 'design' && window.ArienPlanner) ArienPlanner.focusDesign(); });
     if (location.hash === '#admin') { const go = () => openDrawer('admin'); const iv = setInterval(() => { if ($('#boot').classList.contains('gone')) { clearInterval(iv); go(); } }, 400); }
-    window.__arien = { state, viewer: () => viewer, modelLabel, setTraces, hitterLabel, traceLayer: () => traceLayer, designChanged, rebuild: () => { geoms.clear(); rebuildAll(); }, runPeriod, simulateNow, traceSkyline, measuredAligned, enu2ecef, setView, forecastWeek, estimateYield, designSummary, flyToDesign, designBounds,
+    window.__arien = { state, setMode: setUiMode, toggleMode, simulateRange, customerSun, customerPlan, viewer: () => viewer, modelLabel, setTraces, hitterLabel, traceLayer: () => traceLayer, designChanged, rebuild: () => { geoms.clear(); rebuildAll(); }, runPeriod, simulateNow, traceSkyline, measuredAligned, enu2ecef, setView, forecastWeek, estimateYield, designSummary, flyToDesign, designBounds,
       quickShadingLoss, saveNamedSite, listSites, openNamedSite, searchPlaces, suggestedName,
       dropAll: () => dropItems([...state.arrays]),
       yieldDebug: async (o) => runYield(await yearWeather(), null, { quiet: true, ...o, arrays: o.full ? state.arrays.map(a => ({ ...a })) : coarseArrays() }),

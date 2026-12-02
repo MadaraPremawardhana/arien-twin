@@ -16,6 +16,8 @@ parts = {
     "/*@@CHARTS@@*/": (src / "charts.js").read_text(),
     "/*@@FINANCE@@*/": (src / "finance.js").read_text(),
     "/*@@DASHBOARD@@*/": (src / "dashboard.js").read_text(),
+    "/*@@ASK@@*/": (src / "ask.js").read_text(),
+    "/*@@CUSTOMER@@*/": (src / "customer.js").read_text(),
     "/*@@REPORT@@*/": (src / "report.js").read_text(),
     "/*@@ACCOUNT@@*/": (src / "account.js").read_text(),
     "/*@@APP@@*/": (src / "app.js").read_text(),

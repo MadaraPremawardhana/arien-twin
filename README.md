@@ -4,6 +4,21 @@ Browser digital twin of rooftop PV for [ARIEN](https://arien.base44.app/): a Ces
 
 **Live site:** https://madarapremawardhana.github.io/arien-twin/ (planner: `…/#design`, dashboard: `…/#dashboard`)
 
+## Customer and Developer modes
+
+The twin has two faces. **Alt+M** switches between them anywhere in the app (also the *Customer* button at the bottom of the developer rail, and *Developer view* at the foot of the customer page).
+
+- **Customer mode** is for homeowners: no models, panels or settings, just plain language.
+  - **Overview**: one sentence on what the plan makes and saves, then four figures (kWh a year and its share of a typical home's use, £ saved a year split into bill savings and export income, payback with the 25-year gain, tonnes of CO₂ avoided), with the prices and installed cost they rest on.
+  - **Your plan from above**: every panel, roof zone and object to scale (north arrow, scale bar), with a list in words (panels, facing, tilt, mounting, what is around them and how tall).
+  - **Pick any dates** from 1950 up to three years ahead, up to 12 months at a time, with quick choices (today, next/last 7 days, this/last month, last/next 12 months). Power is worked out hour by hour from: the **7-day forecast** for the coming week; **recorded weather** for the past (the last 12 months' ERA5 run already made for the yield, ERA5 fetched for older dates, Open-Meteo's archived forecasts for the last few days ERA5 has not published yet); and for dates beyond the forecast, **typical weather**: the same dates in the last 12 months, labelled as a guide, not a forecast. The result gives kWh and its value (matched hour by hour against a typical home's use and priced at the import and export rates), day tiles with a weather word for up to 14 days, daily bars up to 62 days and monthly bars beyond (click a month to open it).
+  - **Watch the sun**: for any day in the range, the plan from above with the sun's direction, shadows of every object on the ground, and each panel coloured by how much of it the sun reaches (from the same per-cell line traces as the developer view). A slider runs from sunrise to sunset; *Play* moves at slow, normal or fast speed and can carry on through every day of the range. Beside it: time, sun height and direction, power now, shade on the panels, energy so far and for the day, the day's power curve with a moving marker, and the sun's height through the day against the longest and shortest days.
+  - **Ask about your solar**: questions in plain English, answered from the site's own results by rules in the browser (`src/ask.js`; no AI service). It reads dates ("tomorrow", "last July", "5–12 July 2025", "next week", "in winter", "21/06/2026") and topics (production, savings, payback, CO₂, battery, self-use, shade, best day or month, cloud, when to run appliances, the plan, how it works). A question with dates simulates them and moves the date picker to match; "show me the sun on 21 June" plays that day.
+  - **How this is worked out** (folded away) names the weather sources, model, number of traced cells, losses and prices for those who want them.
+  - Customers can still open the planner (*Change my design*) or the 3D twin (*See it in 3D*); a **← My solar plan** button at the top brings them back.
+- **Developer mode** is the full studio, unchanged.
+- **Which mode opens:** the last one chosen in this browser; otherwise Customer mode on the live site and Developer mode for a copy opened from a file. `?mode=dev` or `?mode=customer` in the address overrides for that visit; `#setup` and `#admin` open in Developer mode.
+
 **Web app around it** (landing pages, accounts, a twin per user): https://madarapremawardhana.github.io/arien-twin/web/ — source and notes in [`web/`](web/README.md).
 
 ## Shading: per-cell line traces
@@ -149,6 +164,7 @@ Published keys are readable by visitors' browsers, which is why step 1 restricts
 python3 build.py              # src/* → index.html
 node test/physics.test.js     # physics and weather unit tests
 node test/account.test.js     # account bridge: conversions and the message channel
+node test/ask.test.js         # customer questions: dates, topics, answers
 # headless browser checks (need: npm install cesium@1.146.0 three@0.147.0 chart.js@4.4.1)
 ARIEN_DEPS=node_modules python3 test/run_browser.py /tmp/shots full
 ARIEN_DEPS=node_modules python3 test/admin_check.py /tmp/admin
@@ -159,6 +175,7 @@ ARIEN_DEPS=node_modules python3 test/planner_check.py /tmp/planner   # needs lea
 ARIEN_DEPS=node_modules python3 test/models_check.py /tmp/models
 ARIEN_DEPS=node_modules python3 test/dashboard_check.py /tmp/dash      # needs jspdf@2.5.1 too
 ARIEN_DEPS=node_modules python3 test/shading_check.py /tmp/shading
+ARIEN_DEPS=node_modules python3 test/customer_check.py /tmp/customer
 ```
 
 Edit files in `src/`, run `build.py`, commit both `src/` and `index.html`.
@@ -231,6 +248,8 @@ src/planner.js     2D Design planner (Leaflet), roof-area filling, Design kit
 src/finance.js     household profile, self-consumption (battery-ready), cash flows, payback, recommendations
 src/charts.js      shared Chart.js styling
 src/dashboard.js   Dashboard tab
+src/customer.js    Customer mode: overview, plan from above, any dates, sun simulation, questions
+src/ask.js         plain-English questions: dates, topics and answers from the site's results (no DOM)
 src/report.js      PDF site report (jsPDF, loaded on first use)
 src/models.js      object models (trees, hedges, walls, chimneys, buildings, drawn buildings, poles) at 3 levels of detail, exported as glTF
 src/app.js         Cesium world, arrays/objects, simulation loop, visuals, UI
@@ -238,6 +257,8 @@ src/template.html  markup; src/style.css styles
 build.py           inlines everything into index.html (what GitHub Pages serves)
 test/physics.test.js   node test/physics.test.js
 test/account.test.js   node test/account.test.js
+test/ask.test.js       node test/ask.test.js (date reading, topics, answers)
+test/customer_check.py   Customer mode: Alt+M, overview, forecast/recorded/typical dates, sun simulation, questions, phone width
 test/account_check.py  the twin inside a copy of the web app's /twin page (handler as published 10 Nov 2026)
 test/run_browser.py    headless Chrome check with mocked CDN, tiles and weather
 test/models_check.py   renders every object at each level of detail

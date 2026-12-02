@@ -22,7 +22,7 @@ def config(world):
             'site': {'name': 'Buckingham, UK', 'lat': 51.9956, 'lon': -0.9906},
             'world': world, 'weather': {'mode': 'forecast'}}
 
-def run(b, tag, world):
+def run(b, tag, world, query=''):
     cfg = config(world)
     def handle(route):
         u = route.request.url
@@ -39,7 +39,7 @@ def run(b, tag, world):
         const s = document.getElementById('setup'), b = document.getElementById('boot');
         if (s && b && !b.classList.contains('gone') && s.offsetParent !== null && getComputedStyle(s).display !== 'none') window.__setupSeen = true;
         if (!window.__stopPoll) requestAnimationFrame(poll); })();''')
-    page.goto('https://madara.github.io/arien-twin/')
+    page.goto('https://madara.github.io/arien-twin/' + query)
     page.wait_for_function('() => document.querySelector("#boot.quiet .boot-splash")', timeout=60000)
     page.screenshot(path=str(OUT / f'{tag}-0-splash.png'))
     page.wait_for_function('() => window.__arien && document.getElementById("boot").classList.contains("gone") && window.__arien.state.run', timeout=180000)
@@ -49,6 +49,10 @@ def run(b, tag, world):
         return { setupSeen: window.__setupSeen, world: s.world.src, wx: s.wx.mode, days: Math.round((s.wx.series.end - s.wx.series.start) / 864e5),
                  toasts: [...document.querySelectorAll('.toast')].map(t => t.textContent.trim()).join(' | ') }; }''')
     page.screenshot(path=str(OUT / f'{tag}-1-open.png'))
+    # the live site opens in Customer mode; Alt+M gives the developer view
+    st['customer'] = page.evaluate('() => __arien.state.mode === "customer" && __arien.state.view === "customer" && getComputedStyle(document.getElementById("rail")).display === "none"')
+    if st['customer']: page.keyboard.press('Alt+KeyM'); time.sleep(0.6)
+    st['dev'] = page.evaluate('() => __arien.state.mode === "dev" && getComputedStyle(document.getElementById("rail")).display !== "none"')
     # World -> Connect still opens the full setup card
     page.click('#rail button[data-panel="world"]'); time.sleep(0.3); page.click('#w-connect'); time.sleep(0.5)
     st['connectCard'] = page.evaluate('() => { const b = document.getElementById("boot"), s = document.getElementById("setup"); return !b.classList.contains("gone") && !b.classList.contains("quiet") && s.offsetParent !== null; }')
@@ -58,16 +62,18 @@ def run(b, tag, world):
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', headless=True, args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
-    a = run(b, 'refused', {'src': 'ion', 'ionToken': 'test-token'})
+    a = run(b, 'refused', {'src': 'ion', 'ionToken': 'test-token'}, '?mode=dev')
     check('refused key: connect screen never shown', not a['setupSeen'], json.dumps(a)[:300])
     check('refused key: falls back to the map with a warning', a['world'] == 'none' and 'did not load' in a['toasts'] and 'World → Connect' in a['toasts'], a['toasts'][:200])
     check('refused key: 7-day forecast loaded', a['wx'] == 'forecast' and a['days'] >= 6, f"{a['wx']} {a['days']} days")
+    check('?mode=dev opens the developer view on the live site', not a['customer'] and a['dev'])
     check('refused key: World → Connect opens the setup card', a['connectCard'])
     check('refused key: no page errors', not a['errors'], ' | '.join(a['errors'])[:300])
     m = run(b, 'map', {'src': 'none'})
     check('map published: connect screen never shown', not m['setupSeen'])
     check('map published: no fallback warning', 'did not load' not in m['toasts'], m['toasts'][:200])
     check('map published: 7-day forecast loaded', m['wx'] == 'forecast' and m['days'] >= 6, f"{m['wx']} {m['days']} days")
+    check('map published: opens in Customer mode, Alt+M gives the developer view', m['customer'] and m['dev'])
     check('map published: World → Connect opens the setup card', m['connectCard'])
     check('map published: no page errors', not m['errors'], ' | '.join(m['errors'])[:300])
     b.close()

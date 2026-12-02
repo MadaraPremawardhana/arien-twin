@@ -37,7 +37,7 @@ with sync_playwright() as p:
     ctx = b.new_context(viewport={'width': 1440, 'height': 900}); ctx.route('**/*', handle)
     page = ctx.new_page(); logs = []
     page.on('pageerror', lambda e: logs.append('PAGEERROR ' + str(e)[:200]))
-    page.goto('https://madara.github.io/arien-twin/')
+    page.goto('https://madara.github.io/arien-twin/?mode=dev')
     page.wait_for_function('() => window.__arien && document.getElementById("boot").classList.contains("gone") && window.__arien.state.run', timeout=180000)
     st = page.evaluate('() => { const s = window.__arien.state; return {site: s.site.name, arrays: s.arrays.map(a => a.name + " " + a.rows + "x" + a.cols), live: s.live, run: !!s.run} }')
     print('visitor auto-connect:', st)
