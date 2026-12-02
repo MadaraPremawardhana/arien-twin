@@ -716,6 +716,22 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
   .cu-result { flex-direction: column; align-items: flex-start; } .cu-msg { max-width: 94%; }
   .cu-actions .btn { flex: 1; justify-content: center; }
 }
+
+/* Ask: tables and AI answers */
+.cu-table-wrap { overflow-x: auto; margin: 6px 0 4px; }
+.cu-table { border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; min-width: 100%; }
+.cu-table th, .cu-table td { padding: 4px 10px 4px 0; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.cu-table th { color: var(--muted); font-weight: 500; }
+.cu-table tr.pick td { color: var(--sun); font-weight: 600; }
+.cu-msg.ai { border-color: rgba(108, 195, 232, 0.45); background: rgba(108, 195, 232, 0.07); }
+.cu-msg.ai ul, .cu-msg.ai ol { margin: 4px 0 6px; padding-left: 20px; } .cu-msg.ai li { margin: 2px 0; }
+.cu-msg.ai b { color: var(--fg); }
+.cu-ai-badge { display: inline-block; margin-bottom: 6px; padding: 1px 8px; border-radius: 999px; border: 1px solid rgba(108, 195, 232, 0.6); color: var(--sky); font-size: 11px; letter-spacing: 0.02em; }
+.cu-sources { margin: 8px 0 6px; font-size: 12.5px; }
+.cu-sources > span { color: var(--muted); }
+.cu-sources ol { margin: 2px 0 0; padding-left: 18px; }
+.cu-sources a { color: var(--sky); text-decoration: none; overflow-wrap: anywhere; } .cu-sources a:hover { text-decoration: underline; }
+.cu-sources small { color: var(--dim); }
 </style>
 </head>
 <body>
@@ -1058,6 +1074,10 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
           <div class="field"><label for="ad-wx">Weather period visitors start with</label>
             <select id="ad-wx"><option value="forecast">Next 7 days</option><option value="current">Now (yesterday to tomorrow)</option></select></div>
           <label class="toggle"><input type="checkbox" id="ad-auto" checked><span>Connect automatically when visitors open the site</span></label>
+          <div class="field"><label for="ad-ai">AI answers service</label>
+            <input id="ad-ai" type="url" spellcheck="false" autocomplete="off" placeholder="https://arien-ask.your-name.workers.dev/ask">
+            <p class="hint">Lets customers ask about battery and inverter brands, prices and anything else, answered by Claude with a web search and sources. Set it up with <code>tools/ask-worker/README.md</code>. Leave empty to keep to the built-in answers.</p>
+            <button class="btn" id="ad-ai-try" type="button">Try it here</button></div>
         </fieldset>
         <button class="btn primary wide" id="ad-publish">Publish settings</button>
         <button class="btn ghost wide" id="ad-download">Download config.json instead</button>
@@ -4254,7 +4274,42 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
     });
   }
 
-  const api = { DEFAULTS, SOURCES, DEVICES, costPerKwpFor, loadProfile, loadAt, selfConsumption, cashflow, recommend };
+
+  /**
+   * Battery sizes against a year of hourly solar (kWh AC each hour) and home use. For each size: share of solar used at
+   * home, extra kWh kept a year, extra value a year (power moved from export to own use), full cycles a year, and the
+   * installed price at which it breaks even over `life` years (prices held flat, no discounting).
+   * The recommended size is the largest whose last step still adds at least a quarter as much per kWh as the first step.
+   */
+  function batteryOptions(pv, load, a, opt = {}) {
+    const sizes = opt.sizes || [2.5, 5, 7.5, 10, 13.5], life = opt.life || 10;
+    const spread = Math.max(0, (a.importPrice - a.exportPrice) / 100);
+    const base = selfConsumption(pv, load, null);
+    const rows = sizes.map(c => {
+      const r = selfConsumption(pv, load, { capacity: c, power: Math.min(5, Math.max(2.5, c / 2)), efficiency: 0.9 });
+      const extraKwh = r.selfUsed - base.selfUsed, extraValue = extraKwh * spread;
+      return { capacity: c, power: Math.min(5, Math.max(2.5, c / 2)), selfShare: r.selfUseShare, selfSufficiency: r.selfSufficiency, extraKwh, extraValue, cycles: r.fromBattery / c, breakEven: extraValue * life };
+    });
+    let best = null, first = null, prev = { capacity: 0, extraKwh: 0 };
+    rows.forEach(r => { const m = (r.extraKwh - prev.extraKwh) / (r.capacity - prev.capacity); if (first == null) first = m; if (m > 0 && m >= 0.25 * first) best = r; prev = r; });
+    return { base: { selfShare: base.selfUseShare, selfSufficiency: base.selfSufficiency }, rows, best, life };
+  }
+  const INVERTER_SIZES = [2.5, 3, 3.6, 3.68, 4, 5, 6, 8, 10, 12, 15];
+  /**
+   * Inverter AC sizes against a year of hourly DC power (kW): energy lost to clipping for each. Hourly means hide
+   * short peaks, so real clipping is somewhat higher. Recommended: the smallest size losing under 1% of the year with
+   * no more than 1.3 kW of panels per kW of inverter.
+   * G98 (16 A, 3.68 kW per phase) can be fitted and then notified; above it a G99 application comes first.
+   */
+  function inverterOptions(dcKw, kwp, opt = {}) {
+    const eff = opt.efficiency || 0.97, sizes = (opt.sizes || INVERTER_SIZES).filter(s => s >= kwp * 0.55 && s <= kwp * 1.25 + 0.5);
+    const total = dcKw.reduce((t, v) => t + Math.max(0, v) * eff, 0);
+    const rows = sizes.map(s => { let clip = 0; dcKw.forEach(v => { const ac = Math.max(0, v) * eff; if (ac > s) clip += ac - s; }); return { size: s, clipKwh: clip, clipShare: total > 0 ? clip / total : 0, ratio: kwp / s, g98: s <= 3.68 + 1e-9 }; });
+    const best = rows.find(r => r.clipShare < 0.01 && r.ratio <= 1.3 + 1e-9) || rows[rows.length - 1] || null;
+    return { rows, best, kwp, g98Limit: 3.68 };
+  }
+
+  const api = { DEFAULTS, SOURCES, DEVICES, costPerKwpFor, loadProfile, loadAt, selfConsumption, cashflow, recommend, batteryOptions, inverterOptions, INVERTER_SIZES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ArienFinance = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -4762,8 +4817,9 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
     ['bestday', /\b(best|worst|sunniest|cloudiest|dullest|brightest|peak|highest|lowest|most|least)\s+(day|month|week|time|hour)|\b(which|what)\s+(day|month)\b/],
     ['sun', /\b(show|see|watch|simulat\w*|animat\w*|play)\b.*\b(sun|shadow|shadows|shade|shading)\b|\bsun\s?(path|rise|set|simulation)|\bwhere (is|will) the sun/],
     ['shade', /\b(shad(e|ed|ing|ow|ows)|tree|trees|blocked|block(s|ing)?|obstruct|chimney|neighbo)/],
+    ['brands', /\b(brands?|manufacturers?|which make|products?|suppliers?|installers?|which (battery|batteries|inverters?|panels?|system|one)\b.*\b(buy|get|choose|pick|go for|best)|best (battery|batteries|inverters?|solar panels?)|(recommend|suggest)\w*\b.*\b(brands?|products?|systems?|batter(y|ies)|inverters?|suppliers?)|tesla|powerwall|givenergy|solaredge|enphase|huawei|sunsynk|fox ?ess|growatt|sigenergy|solis|alpha ?ess|myenergi)/],
+    ['battery', /\b(batter(y|ies)|storage|store|inverters?|hybrid)\b/],
     ['payback', /\b(pay\s?back|pays? for itself|break\s?even|worth it|worthwhile|return on|roi|recoup|cost|costs|price|invest|afford|quote|how long.*(pay|take))/],
-    ['battery', /\b(batter(y|ies)|storage|store)\b/],
     ['co2', /\b(co2|co₂|carbon|emission|environment|green|climate|planet)/],
     ['selfuse', /\b(self.?use|self.?consum|use (it )?myself|used at home|use at home|sell (it )?back|export(ed|s)?|to the grid|into the grid)/],
     ['savings', /\b(sav(e|es|ing|ings)|bill|bills|money|earn|income|£|pounds?|cash|cheaper|worth|value|profit)/],
@@ -4795,6 +4851,30 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
     return end < today ? 'would have made' : start > today || kindOf(range) === 'forecast' ? 'should make' : 'would make';
   };
   const hhmm = (t, off) => { const d = new Date(t + off); return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`; };
+
+  // ---------------------------------------------------------------- batteries and inverters (figures from finance.batteryOptions / inverterOptions)
+  const pctf = (v) => nf(v * 100) + '%';
+  const kwhf = (c) => nf(c, c % 1 ? 1 : 0);
+  function storageText(st, ctx, wantsBatt, wantsInv) {
+    const B = st.battery, I = st.inverter, out = [];
+    if (wantsBatt) {
+      if (B.best) {
+        const i = B.rows.indexOf(B.best), next = B.rows[i + 1];
+        out.push(`For your plan a **${kwhf(B.best.capacity)} kWh battery** is the sensible size: you would use about **${pctf(B.best.selfShare)}** of your solar power at home instead of ${pctf(B.base.selfShare)}, worth about **${gbp(B.best.extraValue)} a year** more.`);
+        if (next) out.push(`Bigger batteries add less each step: ${kwhf(next.capacity)} kWh would be worth ${gbp(next.extraValue)} a year.`);
+        out.push(`It pays for itself over ${nf(B.life)} years if it costs less than about **${gbp(B.best.breakEven)}** installed.`);
+      } else out.push('A battery would add little here: your home already uses nearly all of your solar power as it is made.');
+    }
+    if (wantsInv && I.best) {
+      const sz = nf(I.best.size, I.best.size % 1 ? 2 : 0);
+      out.push(`For the inverter, about **${sz} kW** suits your ${nf(I.kwp, 1)} kW of panels: it loses under 1% of the year’s power when the panels make more than it can pass on.`);
+      out.push(I.best.g98 ? `That is within the ${nf(I.g98Limit, 2)} kW per phase that can be fitted first and reported to the network operator afterwards (G98).` : `That is above ${nf(I.g98Limit, 2)} kW per phase, so on a single-phase supply your installer applies to the network operator before connecting (G99). They can advise whether a smaller inverter is worth it to avoid that.`);
+      if (wantsBatt && B.best) out.push('A hybrid inverter runs the panels and the battery together, so one box does both.');
+    }
+    return out;
+  }
+  const batteryTable = (B) => ({ head: ['Battery', 'Solar used at home', 'Extra a year', 'Pays back if under'], rows: [['None', pctf(B.base.selfShare), '—', '—']].concat(B.rows.map(r => [kwhf(r.capacity) + ' kWh', pctf(r.selfShare), gbp(r.extraValue), gbp(r.breakEven)])), mark: B.best ? B.rows.indexOf(B.best) + 1 : -1 });
+  const storageNote = (ctx, wantsBatt, wantsInv) => [wantsBatt ? `Battery figures come from your year of hourly results and a typical home’s use: power you would have sold at ${nf(ctx.prices.exportPrice, 1)}p is used instead of buying at ${nf(ctx.prices.importPrice, 1)}p. Prices are held flat; battery prices are not included.` : '', wantsInv ? 'Inverter figures use hourly averages, which hide brief peaks.' : ''].filter(Boolean).join(' ');
 
   /** What a question may use: see customer.js for how it is filled in */
   async function answer(question, ctx) {
@@ -4846,9 +4926,28 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
         break;
       }
       case 'battery': {
-        if (yr.battery) res.text = `With a ${nf(yr.battery.capacity)} kWh battery you would use about **${nf(yr.battery.selfShare * 100)}%** of your solar power at home instead of ${nf(yr.selfShare * 100)}%. That is roughly ${nf(yr.battery.extraKwh)} kWh more a year kept out of the grid.`;
-        else res.text = 'I have not worked out a battery for this plan yet.';
-        res.note = 'A battery stores spare daytime power for the evening. Whether it pays back depends on its price, which is not in this plan.';
+        const st = ctx.storage, lower = q.toLowerCase();
+        if (!st) {
+          if (yr.battery) res.text = `With a ${nf(yr.battery.capacity)} kWh battery you would use about **${nf(yr.battery.selfShare * 100)}%** of your solar power at home instead of ${nf(yr.selfShare * 100)}%. That is roughly ${nf(yr.battery.extraKwh)} kWh more a year kept out of the grid.`;
+          else res.text = 'I have not worked out a battery for this plan yet.';
+          res.note = 'A battery stores spare daytime power for the evening. Whether it pays back depends on its price, which is not in this plan.';
+          break;
+        }
+        const wantsInv = /inverter|hybrid/.test(lower), wantsBatt = /batter|storage|store/.test(lower) || !wantsInv;
+        const parts = storageText(st, ctx, wantsBatt, wantsInv);
+        res.text = parts.join(' ');
+        if (wantsBatt) res.table = batteryTable(st.battery);
+        res.note = storageNote(ctx, wantsBatt, wantsInv);
+        res.chips = ['Which battery and inverter brands would suit me?', 'How long until it pays for itself?'];
+        if (/\b(cost|costs|price|prices|how much (is|are|does|do) (a|the)? ?(battery|batteries|inverter))/.test(lower)) res.ai = 'products';
+        break;
+      }
+      case 'brands': {
+        const st = ctx.storage, B = st && st.battery.best, I = st && st.inverter.best;
+        if (st && /capacit|size|how big|system/.test(q.toLowerCase())) { res.text = storageText(st, ctx, true, true).join(' '); res.table = batteryTable(st.battery); res.note = storageNote(ctx, true, true); }
+        else res.text = st ? `For your plan the sizes to look for are ${B ? `a **${nf(B.capacity, B.capacity % 1 ? 1 : 0)} kWh battery** and ` : ''}a **${nf(I.size, I.size % 1 ? 2 : 0)} kW ${B ? 'hybrid ' : ''}inverter**${B ? ' (one box that runs the panels and the battery)' : ''}.` : 'I can look up brands that suit your plan.';
+        res.ai = 'products';
+        res.chips = ['What if I add a battery?', 'What size inverter do I need?'];
         break;
       }
       case 'selfuse': {
@@ -4912,7 +5011,7 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
           res.note = [res.note, tail(range)].filter(Boolean).join(' ');
           res.chips = ['How much is that worth?', 'Which is the best day?'];
         } else if (kind === 'energy' || kind == null && yr) {
-          if (kind == null) { res.text = 'I did not quite follow that. You can ask things like:'; res.chips = SUGGESTED.slice(0, 5); res.fallback = true; break; }
+          if (kind == null) { res.text = 'I did not quite follow that. You can ask things like:'; res.chips = SUGGESTED.slice(0, 5); res.fallback = true; res.ai = 'general'; break; }
           res.text = `Over a year your plan should make about **${nf(yr.kwh)} kWh**, which is ${nf(yr.specific)} kWh for every kW of panels. ${ctx.range ? `For ${ctx.range.label}, about ${nf(ctx.range.kwh, ctx.range.kwh < 100 ? 1 : 0)} kWh.` : ''}`;
           res.chips = ['How much will I save?', 'Which is the best month?'];
         }
@@ -4920,7 +5019,7 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
     }
     return res;
   }
-  const SUGGESTED = ['How much will I save?', 'How long until it pays for itself?', 'How much power will I make tomorrow?', 'How much did my panels make last July?', 'Does shade matter?', 'When should I run the dishwasher?', 'What if I add a battery?', 'How does this work?'];
+  const SUGGESTED = ['How much will I save?', 'How long until it pays for itself?', 'How much power will I make tomorrow?', 'How much did my panels make last July?', 'Does shade matter?', 'When should I run the dishwasher?', 'What if I add a battery?', 'Which battery and inverter brands would suit me?', 'How does this work?'];
 
   const api = { parseWhen, intent, answer, labelRange, SUGGESTED, KIND_NOTE, kindOf, verbFor: (range, now, off = 0) => verb(range, todayOf(now, off)) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -4983,6 +5082,16 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
       shadingPct: m.y.shadingLoss || 0, shadingBy: (m.y.shadingBy || []).map(r => ({ label: friendlyCause(r.label), kwh: r.kwh })), monthly: m.monthly,
       battery: { capacity: 5, selfShare: m.scBatt.selfUseShare, extraKwh: Math.max(0, (m.scBatt.selfUseShare - m.sc.selfUseShare) * gen) } };
   }
+  /** Battery and inverter sizes from the year of hourly results (computed once per set of results) */
+  let storageMemo = null;
+  function storage() {
+    const y = S.yieldRes, m = metrics; if (!y || !y.hourly || !m) return null;
+    const key = resultKey(); if (storageMemo && storageMemo.key === key) return storageMemo.v;
+    const h = y.hourly, a = m.a, starts = h.times.map(t => t - HR);
+    const load = F.loadProfile(starts, a.annualUse, h.utcOffset), pvAc = h.kwh.map(v => v * (1 - a.systemLosses / 100));
+    const v = { battery: F.batteryOptions(pvAc, load, a), inverter: F.inverterOptions(h.kwh, m.kwp) };
+    storageMemo = { key, v }; return v;
+  }
   /** What the plan is, in words */
   function planFacts() {
     const d = api.designSummary(), g = d.groups;
@@ -5029,10 +5138,11 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
       </div>
       <section class="cu-card cu-sun" id="cu-sun"></section>
       <section class="cu-card cu-ask" id="cu-ask">
-        <header class="cu-card-head"><h3>Ask about your solar</h3><span class="cu-hint">answered from your own results</span></header>
+        <header class="cu-card-head"><h3>Ask about your solar</h3><span class="cu-hint" id="cu-ask-hint">answered from your own results</span></header>
         <div class="cu-log" id="cu-log" aria-live="polite"></div>
         <form class="cu-ask-form" id="cu-ask-form"><input id="cu-q" type="text" autocomplete="off" placeholder="e.g. How much would I have made last July?" aria-label="Your question"><button class="btn primary" type="submit">Ask</button></form>
         <div class="cu-chips" id="cu-suggest"></div>
+        <p class="cu-small" id="cu-ai-note" hidden>Questions about brands, prices and anything the built-in answers don’t cover go to an AI (Claude, by Anthropic) that searches the web. Your question and a summary of your plan are sent; not your name or address.</p>
       </section>
       <details class="cu-card cu-how" id="cu-how"><summary>How this is worked out</summary><div id="cu-how-body"></div></details>`;
     const presets = [['Today', 'today'], ['Next 7 days', 'next7'], ['Last 7 days', 'last7'], ['This month', 'month'], ['Last month', 'lastmonth'], ['Last 12 months', 'last12'], ['Next 12 months', 'next12']];
@@ -5042,6 +5152,8 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
     $('#cu-from').addEventListener('change', onDate); $('#cu-to').addEventListener('change', onDate);
     $('#cu-ask-form').addEventListener('submit', (e) => { e.preventDefault(); const q = $('#cu-q').value.trim(); if (q) { $('#cu-q').value = ''; ask(q); } });
     suggest(A.SUGGESTED.slice(0, 6));
+    $('#cu-ai-note').hidden = !api.aiEndpoint();
+    if (api.aiEndpoint()) $('#cu-ask-hint').textContent = 'answered from your own results, and the web when needed';
   }
   function preset(k) {
     const t = today(), p = isoParts(t);
@@ -5372,16 +5484,72 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
     $('#cu-suggest').innerHTML = list.map(q => `<button type="button" class="chip">${esc(q)}</button>`).join('');
     $$('#cu-suggest .chip').forEach(b => { b.onclick = () => ask(b.textContent); });
   }
+  const table = (t) => `<div class="cu-table-wrap"><table class="cu-table"><thead><tr>${t.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, i) => `<tr${i === t.mark ? ' class="pick"' : ''}>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  /** A small, safe subset of Markdown for AI answers: paragraphs, bullet and numbered lists, bold. Links become plain text (sources are listed separately). */
+  function mdLite(src) {
+    const inline = (t) => esc(t.replace(/\[([^\]]+)\]\((?:[^)]+)\)/g, '$1')).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>');
+    const out = []; let list = null;
+    const close = () => { if (list) { out.push(`<${list.t}>${list.items.map(i => `<li>${inline(i)}</li>`).join('')}</${list.t}>`); list = null; } };
+    String(src || '').replace(/\r/g, '').split('\n').forEach(line => {
+      const l = line.trim(), ul = l.match(/^[-*•]\s+(.*)$/), ol = l.match(/^\d+[.)]\s+(.*)$/);
+      if (ul || ol) { const t = ul ? 'ul' : 'ol'; if (!list || list.t !== t) { close(); list = { t, items: [] }; } list.items.push((ul || ol)[1]); return; }
+      close();
+      if (!l) return;
+      const hd = l.match(/^#{1,6}\s+(.*)$/);
+      out.push(hd ? `<p><b>${inline(hd[1])}</b></p>` : `<p>${inline(l)}</p>`);
+    });
+    close();
+    return out.join('');
+  }
+  const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
   function renderLog() {
-    $('#cu-log').innerHTML = log.map(x => x.q != null ? `<div class="cu-msg me">${esc(x.q)}</div>` : `<div class="cu-msg bot">${x.pending ? '<span class="spinner"></span> Working it out…' : `<p>${bold(x.text)}</p>${x.note ? `<p class="cu-small">${esc(x.note)}</p>` : ''}`}</div>`).join('');
+    $('#cu-log').innerHTML = log.map(x => {
+      if (x.q != null) return `<div class="cu-msg me">${esc(x.q)}</div>`;
+      if (x.pending) return `<div class="cu-msg bot${x.ai ? ' ai' : ''}"><span class="spinner"></span> ${x.ai ? 'Searching the web for you…' : 'Working it out…'}</div>`;
+      if (x.ai) return `<div class="cu-msg bot ai"><span class="cu-ai-badge">AI answer${x.sources && x.sources.length ? ' · from the web' : ''}</span>${mdLite(x.text)}${x.sources && x.sources.length ? `<div class="cu-sources"><span>Sources</span><ol>${x.sources.map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(s.title || host(s.url))}</a> <small>${esc(host(s.url))}</small></li>`).join('')}</ol></div>` : ''}<p class="cu-small">AI answers can be wrong. Check prices and products with an MCS-certified installer.</p></div>`;
+      if (x.error) return `<div class="cu-msg bot"><p>${esc(x.text)}</p></div>`;
+      return `<div class="cu-msg bot"><p>${bold(x.text)}</p>${x.table ? table(x.table) : ''}${x.note ? `<p class="cu-small">${esc(x.note)}</p>` : ''}</div>`;
+    }).join('');
     const el = $('#cu-log'); el.scrollTop = el.scrollHeight;
+  }
+  /** What goes to the AI with a question: the site's figures, no name or address, position rounded to about 10 km */
+  function aiContext() {
+    const y = year(), d = planFacts(), a = metrics.a, st = storage();
+    const r1 = (v, n = 0) => v == null || !isFinite(v) ? null : Math.round(v * 10 ** n) / 10 ** n;
+    return {
+      place: { lat: r1(S.site.lat, 1), lon: r1(S.site.lon, 1) }, currency: 'GBP',
+      plan: { panels: d.panels, kwp: r1(d.kwp, 2), facing: d.facing, tilt: d.tilt, mount: d.mount, groups: d.groups.map(g => ({ panels: g.panels, kwp: r1(g.kwp, 2), azimuth: r1(g.azimuth), tilt: r1(g.tilt), panel: g.model || null })) },
+      year: { kwh: r1(y.kwh), savings_gbp: r1(y.savings), self_use_share: r1(y.selfShare, 2), payback_years: r1(y.payback, 1), installed_cost_gbp: r1(y.capex), shading_loss: r1(y.shadingPct, 3) },
+      prices: { import_p_per_kwh: a.importPrice, export_p_per_kwh: a.exportPrice, home_use_kwh_a_year: a.annualUse },
+      battery_sizing: st ? { recommended_kwh: st.battery.best ? st.battery.best.capacity : null, no_battery_self_use: r1(st.battery.base.selfShare, 2),
+        options: st.battery.rows.map(r => ({ kwh: r.capacity, self_use: r1(r.selfShare, 2), extra_gbp_a_year: r1(r.extraValue), break_even_price_gbp_over_10y: r1(r.breakEven) })) } : null,
+      inverter_sizing: st && st.inverter.best ? { recommended_kw: st.inverter.best.size, within_g98: st.inverter.best.g98, note: 'G98 allows 3.68 kW per phase to be fitted then notified; above that a G99 application comes first' } : null,
+      dates_on_screen: range ? { from: range.start, to: range.end, kwh: r1(range.kwh, 1) } : null
+    };
+  }
+  async function aiAsk(q, entry, twinAnswer) {
+    const url = api.aiEndpoint();
+    const history = [];
+    const upto = log.lastIndexOf(log.slice().reverse().find(x => x.q != null)); // the question being asked now
+    for (let i = 0; i < upto; i++) if (log[i].q != null && log[i + 1] && !log[i + 1].pending && log[i + 1].text) history.push({ q: log[i].q, a: log[i + 1].text });
+    Object.assign(entry, { pending: true, ai: true }); renderLog();
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 90000);
+    try {
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: q, history: history.slice(-3), context: { ...aiContext(), twin_answer: twinAnswer || null } }), signal: ctl.signal });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.answer) throw new Error(j.error || `the service answered ${r.status}`);
+      Object.assign(entry, { pending: false, ai: true, text: j.answer, sources: (j.sources || []).filter(s => s && /^https?:\/\//.test(s.url)).slice(0, 8) });
+    } catch (e) {
+      Object.assign(entry, { pending: false, ai: false, error: true, text: e.name === 'AbortError' ? 'The AI answer took too long. Please try again in a minute.' : `I could not get an AI answer just now: ${e.message || e}.${/try again/i.test(String(e.message)) ? '' : ' Please try again in a minute.'}` });
+    } finally { clearTimeout(timer); }
+    renderLog();
   }
   function askCtx() {
     const d = planFacts(), a = metrics ? metrics.a : api.finAssume(), n = api.sourceNote();
     return {
       now: Date.now(), offset: api.offsetAt(Date.now()), annualUse: a.annualUse, carbon: a.carbonFactor,
       prices: { importPrice: a.importPrice, exportPrice: a.exportPrice },
-      plan: d, year: year(), range: range ? { ...range, label: range.label } : null,
+      plan: d, year: year(), range: range ? { ...range, label: range.label } : null, storage: storage(),
       money: (r) => rangeValue(r),
       getRange: async (s, e) => { const r = await api.simulateRange(s, e); return { ...r, label: rangeLabel(s, e) }; },
       peakOf: (day) => day && day.peakAt && day.peakKw > 0.01 ? { at: hhmm(day.peakAt), kw: day.peakKw } : null,
@@ -5405,9 +5573,14 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
     log.push({ q }); const pending = { pending: true }; log.push(pending); renderLog();
     let r;
     try { r = await A.answer(q, askCtx()); } catch (e) { r = { text: 'Something went wrong working that out: ' + (e.message || e) }; }
-    Object.assign(pending, { pending: false, text: r.text, note: r.note || '' });
+    const aiOn = !!api.aiEndpoint();
+    if (r.ai === 'general' && aiOn) { if (r.chips) suggest(A.SUGGESTED.slice(0, 6)); await aiAsk(q, pending); return; }
+    let note = r.note || '';
+    if (r.ai === 'products' && !aiOn) note = [note, 'Live brand and price suggestions are not switched on for this site yet. An MCS-certified installer can recommend makes that fit these sizes.'].filter(Boolean).join(' ');
+    Object.assign(pending, { pending: false, text: r.text, note, table: r.table || null });
     renderLog();
     if (r.chips) suggest(r.chips);
+    if (r.ai === 'products' && aiOn) { const more = {}; log.push(more); await aiAsk(q, more, r.text.replace(/\*\*/g, '')); }
     if (r.range && sel && !(r.range.start === sel.start && r.range.end === sel.end)) {
       try { await setRange(r.range.start, r.range.end); } catch (e) { /* shown in the dates card */ }
     }
@@ -8827,10 +9000,17 @@ void main() {
     const lit = sunGeoms.map((g, gi) => { let k = 0; return g.panels.map(p => { const n = p.cells.length; let sum = 0; if (tr) for (let c = 0; c < n; c++) sum += tr[gi].trans[k + c]; k += n; return { lit: n ? sum / n : 0, facing: up && PH.cosIncidence(sunVec, p.n) > 0 }; }); });
     return { alt: sun.alt, az: sun.az, up, lit };
   }
+  /** Address of the AI answers service (tools/ask-worker): this browser's own test setting first, then the published one */
+  function aiEndpoint() {
+    let u = '';
+    try { u = localStorage.getItem('arien-ask-endpoint') || ''; } catch (e) { /* storage blocked */ }
+    if (!u && siteConfig && siteConfig.ai && siteConfig.ai.endpoint) u = siteConfig.ai.endpoint;
+    return /^https:\/\/[^\s]+$/.test(u) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(u) ? u : '';
+  }
   function customerApi() {
     return { ...dashboardApi(), simulateRange, offsetAt, localIso, localMidnight, plan: customerPlan, sunAt: customerSun, finAssume,
       goDesign: () => setView('design'), go3D: () => { setView('twin'); flyToDesign(1.2); },
-      goDev: () => setUiMode('dev'), designGen: designSig,
+      goDev: () => setUiMode('dev'), designGen: designSig, aiEndpoint,
       sourceNote: () => {
         const f = state.forecastRes, y = state.yieldRes;
         return { model: modelLabel(state.live), forecast: f ? f.source : null, year: y ? y.source : null, cells: state.arrays.reduce((t, a) => t + cellCount(a), 0), objects: state.objects.length, tiles: !!state.shade.useTiles };
@@ -9232,6 +9412,7 @@ void main() {
     const c = { version: 1, updated: new Date().toISOString(), autoConnect: $('#ad-auto').checked,
       site: { name: state.site.name, lat: state.site.lat, lon: state.site.lon },
       world: { src: state.world.src }, weather: { mode: $('#ad-wx').value } };
+    const ai = $('#ad-ai').value.trim(); if (ai) c.ai = { endpoint: ai };
     if ($('#ad-keys').checked) { if (state.world.ion) c.world.ionToken = state.world.ion; if (state.world.google) c.world.googleKey = state.world.google; }
     if ($('#ad-om').checked && state.wx.apiKey) c.weather.openMeteoKey = state.wx.apiKey;
     if ($('#ad-scene').checked) { const snap = sceneSnapshot(); delete snap.v; delete snap.site; delete snap.worldSrc; c.scene = snap; }
@@ -9289,6 +9470,14 @@ void main() {
     $('#ad-token').value = prefs.token || ''; $('#ad-remember').checked = !!prefs.remember;
     if (siteConfig) { $('#ad-auto').checked = siteConfig.autoConnect !== false; if (siteConfig.weather && siteConfig.weather.mode) $('#ad-wx').value = siteConfig.weather.mode; }
     renderAdminCurrent(siteConfig);
+    let mine = ''; try { mine = localStorage.getItem('arien-ask-endpoint') || ''; } catch (e) { /* ignore */ }
+    $('#ad-ai').value = (siteConfig && siteConfig.ai && siteConfig.ai.endpoint) || mine;
+    $('#ad-ai-try').addEventListener('click', () => {
+      const u = $('#ad-ai').value.trim();
+      if (u && !/^https:\/\//.test(u) && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(u)) { setStatus('#ad-status', 'The AI answers service address must start with https://', 'err'); return; }
+      try { if (u) localStorage.setItem('arien-ask-endpoint', u); else localStorage.removeItem('arien-ask-endpoint'); } catch (e) { /* ignore */ }
+      setStatus('#ad-status', u ? 'This browser now uses that AI answers service. Ask a question in the customer view (Alt+M) to try it; Publish to give it to visitors.' : 'This browser uses the published AI answers setting again.', 'ok');
+    });
     $('#ad-publish').addEventListener('click', publishSiteConfig);
     $('#ad-download').addEventListener('click', () => download('config.json', JSON.stringify(buildSiteConfig(), null, 2) + '\n', 'application/json'));
     $('#ad-remember').addEventListener('change', saveAdminPrefs);

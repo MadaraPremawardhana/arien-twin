@@ -2640,10 +2640,17 @@ void main() {
     const lit = sunGeoms.map((g, gi) => { let k = 0; return g.panels.map(p => { const n = p.cells.length; let sum = 0; if (tr) for (let c = 0; c < n; c++) sum += tr[gi].trans[k + c]; k += n; return { lit: n ? sum / n : 0, facing: up && PH.cosIncidence(sunVec, p.n) > 0 }; }); });
     return { alt: sun.alt, az: sun.az, up, lit };
   }
+  /** Address of the AI answers service (tools/ask-worker): this browser's own test setting first, then the published one */
+  function aiEndpoint() {
+    let u = '';
+    try { u = localStorage.getItem('arien-ask-endpoint') || ''; } catch (e) { /* storage blocked */ }
+    if (!u && siteConfig && siteConfig.ai && siteConfig.ai.endpoint) u = siteConfig.ai.endpoint;
+    return /^https:\/\/[^\s]+$/.test(u) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(u) ? u : '';
+  }
   function customerApi() {
     return { ...dashboardApi(), simulateRange, offsetAt, localIso, localMidnight, plan: customerPlan, sunAt: customerSun, finAssume,
       goDesign: () => setView('design'), go3D: () => { setView('twin'); flyToDesign(1.2); },
-      goDev: () => setUiMode('dev'), designGen: designSig,
+      goDev: () => setUiMode('dev'), designGen: designSig, aiEndpoint,
       sourceNote: () => {
         const f = state.forecastRes, y = state.yieldRes;
         return { model: modelLabel(state.live), forecast: f ? f.source : null, year: y ? y.source : null, cells: state.arrays.reduce((t, a) => t + cellCount(a), 0), objects: state.objects.length, tiles: !!state.shade.useTiles };
@@ -3045,6 +3052,7 @@ void main() {
     const c = { version: 1, updated: new Date().toISOString(), autoConnect: $('#ad-auto').checked,
       site: { name: state.site.name, lat: state.site.lat, lon: state.site.lon },
       world: { src: state.world.src }, weather: { mode: $('#ad-wx').value } };
+    const ai = $('#ad-ai').value.trim(); if (ai) c.ai = { endpoint: ai };
     if ($('#ad-keys').checked) { if (state.world.ion) c.world.ionToken = state.world.ion; if (state.world.google) c.world.googleKey = state.world.google; }
     if ($('#ad-om').checked && state.wx.apiKey) c.weather.openMeteoKey = state.wx.apiKey;
     if ($('#ad-scene').checked) { const snap = sceneSnapshot(); delete snap.v; delete snap.site; delete snap.worldSrc; c.scene = snap; }
@@ -3102,6 +3110,14 @@ void main() {
     $('#ad-token').value = prefs.token || ''; $('#ad-remember').checked = !!prefs.remember;
     if (siteConfig) { $('#ad-auto').checked = siteConfig.autoConnect !== false; if (siteConfig.weather && siteConfig.weather.mode) $('#ad-wx').value = siteConfig.weather.mode; }
     renderAdminCurrent(siteConfig);
+    let mine = ''; try { mine = localStorage.getItem('arien-ask-endpoint') || ''; } catch (e) { /* ignore */ }
+    $('#ad-ai').value = (siteConfig && siteConfig.ai && siteConfig.ai.endpoint) || mine;
+    $('#ad-ai-try').addEventListener('click', () => {
+      const u = $('#ad-ai').value.trim();
+      if (u && !/^https:\/\//.test(u) && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(u)) { setStatus('#ad-status', 'The AI answers service address must start with https://', 'err'); return; }
+      try { if (u) localStorage.setItem('arien-ask-endpoint', u); else localStorage.removeItem('arien-ask-endpoint'); } catch (e) { /* ignore */ }
+      setStatus('#ad-status', u ? 'This browser now uses that AI answers service. Ask a question in the customer view (Alt+M) to try it; Publish to give it to visitors.' : 'This browser uses the published AI answers setting again.', 'ok');
+    });
     $('#ad-publish').addEventListener('click', publishSiteConfig);
     $('#ad-download').addEventListener('click', () => download('config.json', JSON.stringify(buildSiteConfig(), null, 2) + '\n', 'application/json'));
     $('#ad-remember').addEventListener('change', saveAdminPrefs);

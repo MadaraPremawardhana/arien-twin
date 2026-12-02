@@ -1,0 +1,19 @@
+# ARIEN Ask service (Cloudflare Worker). Deploy: see README.md in this folder.
+name = "arien-ask"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://madarapremawardhana.github.io"
+MODEL = "claude-sonnet-5-5"
+MAX_SEARCHES = "3"
+PER_IP_DAILY = "20"
+DAILY_TOTAL = "300"
+COUNTRY = "GB"
+
+# Optional: daily limits shared by every instance. Create with
+#   npx wrangler kv namespace create ASK_KV
+# and paste the id it prints here, then remove the # signs.
+# [[kv_namespaces]]
+# binding = "ASK_KV"
+# id = "<your namespace id>"

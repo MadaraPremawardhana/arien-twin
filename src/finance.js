@@ -152,7 +152,42 @@
     });
   }
 
-  const api = { DEFAULTS, SOURCES, DEVICES, costPerKwpFor, loadProfile, loadAt, selfConsumption, cashflow, recommend };
+
+  /**
+   * Battery sizes against a year of hourly solar (kWh AC each hour) and home use. For each size: share of solar used at
+   * home, extra kWh kept a year, extra value a year (power moved from export to own use), full cycles a year, and the
+   * installed price at which it breaks even over `life` years (prices held flat, no discounting).
+   * The recommended size is the largest whose last step still adds at least a quarter as much per kWh as the first step.
+   */
+  function batteryOptions(pv, load, a, opt = {}) {
+    const sizes = opt.sizes || [2.5, 5, 7.5, 10, 13.5], life = opt.life || 10;
+    const spread = Math.max(0, (a.importPrice - a.exportPrice) / 100);
+    const base = selfConsumption(pv, load, null);
+    const rows = sizes.map(c => {
+      const r = selfConsumption(pv, load, { capacity: c, power: Math.min(5, Math.max(2.5, c / 2)), efficiency: 0.9 });
+      const extraKwh = r.selfUsed - base.selfUsed, extraValue = extraKwh * spread;
+      return { capacity: c, power: Math.min(5, Math.max(2.5, c / 2)), selfShare: r.selfUseShare, selfSufficiency: r.selfSufficiency, extraKwh, extraValue, cycles: r.fromBattery / c, breakEven: extraValue * life };
+    });
+    let best = null, first = null, prev = { capacity: 0, extraKwh: 0 };
+    rows.forEach(r => { const m = (r.extraKwh - prev.extraKwh) / (r.capacity - prev.capacity); if (first == null) first = m; if (m > 0 && m >= 0.25 * first) best = r; prev = r; });
+    return { base: { selfShare: base.selfUseShare, selfSufficiency: base.selfSufficiency }, rows, best, life };
+  }
+  const INVERTER_SIZES = [2.5, 3, 3.6, 3.68, 4, 5, 6, 8, 10, 12, 15];
+  /**
+   * Inverter AC sizes against a year of hourly DC power (kW): energy lost to clipping for each. Hourly means hide
+   * short peaks, so real clipping is somewhat higher. Recommended: the smallest size losing under 1% of the year with
+   * no more than 1.3 kW of panels per kW of inverter.
+   * G98 (16 A, 3.68 kW per phase) can be fitted and then notified; above it a G99 application comes first.
+   */
+  function inverterOptions(dcKw, kwp, opt = {}) {
+    const eff = opt.efficiency || 0.97, sizes = (opt.sizes || INVERTER_SIZES).filter(s => s >= kwp * 0.55 && s <= kwp * 1.25 + 0.5);
+    const total = dcKw.reduce((t, v) => t + Math.max(0, v) * eff, 0);
+    const rows = sizes.map(s => { let clip = 0; dcKw.forEach(v => { const ac = Math.max(0, v) * eff; if (ac > s) clip += ac - s; }); return { size: s, clipKwh: clip, clipShare: total > 0 ? clip / total : 0, ratio: kwp / s, g98: s <= 3.68 + 1e-9 }; });
+    const best = rows.find(r => r.clipShare < 0.01 && r.ratio <= 1.3 + 1e-9) || rows[rows.length - 1] || null;
+    return { rows, best, kwp, g98Limit: 3.68 };
+  }
+
+  const api = { DEFAULTS, SOURCES, DEVICES, costPerKwpFor, loadProfile, loadAt, selfConsumption, cashflow, recommend, batteryOptions, inverterOptions, INVERTER_SIZES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ArienFinance = api;
 })(typeof window !== 'undefined' ? window : globalThis);

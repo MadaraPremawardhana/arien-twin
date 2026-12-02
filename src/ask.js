@@ -127,8 +127,9 @@
     ['bestday', /\b(best|worst|sunniest|cloudiest|dullest|brightest|peak|highest|lowest|most|least)\s+(day|month|week|time|hour)|\b(which|what)\s+(day|month)\b/],
     ['sun', /\b(show|see|watch|simulat\w*|animat\w*|play)\b.*\b(sun|shadow|shadows|shade|shading)\b|\bsun\s?(path|rise|set|simulation)|\bwhere (is|will) the sun/],
     ['shade', /\b(shad(e|ed|ing|ow|ows)|tree|trees|blocked|block(s|ing)?|obstruct|chimney|neighbo)/],
+    ['brands', /\b(brands?|manufacturers?|which make|products?|suppliers?|installers?|which (battery|batteries|inverters?|panels?|system|one)\b.*\b(buy|get|choose|pick|go for|best)|best (battery|batteries|inverters?|solar panels?)|(recommend|suggest)\w*\b.*\b(brands?|products?|systems?|batter(y|ies)|inverters?|suppliers?)|tesla|powerwall|givenergy|solaredge|enphase|huawei|sunsynk|fox ?ess|growatt|sigenergy|solis|alpha ?ess|myenergi)/],
+    ['battery', /\b(batter(y|ies)|storage|store|inverters?|hybrid)\b/],
     ['payback', /\b(pay\s?back|pays? for itself|break\s?even|worth it|worthwhile|return on|roi|recoup|cost|costs|price|invest|afford|quote|how long.*(pay|take))/],
-    ['battery', /\b(batter(y|ies)|storage|store)\b/],
     ['co2', /\b(co2|co₂|carbon|emission|environment|green|climate|planet)/],
     ['selfuse', /\b(self.?use|self.?consum|use (it )?myself|used at home|use at home|sell (it )?back|export(ed|s)?|to the grid|into the grid)/],
     ['savings', /\b(sav(e|es|ing|ings)|bill|bills|money|earn|income|£|pounds?|cash|cheaper|worth|value|profit)/],
@@ -160,6 +161,30 @@
     return end < today ? 'would have made' : start > today || kindOf(range) === 'forecast' ? 'should make' : 'would make';
   };
   const hhmm = (t, off) => { const d = new Date(t + off); return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`; };
+
+  // ---------------------------------------------------------------- batteries and inverters (figures from finance.batteryOptions / inverterOptions)
+  const pctf = (v) => nf(v * 100) + '%';
+  const kwhf = (c) => nf(c, c % 1 ? 1 : 0);
+  function storageText(st, ctx, wantsBatt, wantsInv) {
+    const B = st.battery, I = st.inverter, out = [];
+    if (wantsBatt) {
+      if (B.best) {
+        const i = B.rows.indexOf(B.best), next = B.rows[i + 1];
+        out.push(`For your plan a **${kwhf(B.best.capacity)} kWh battery** is the sensible size: you would use about **${pctf(B.best.selfShare)}** of your solar power at home instead of ${pctf(B.base.selfShare)}, worth about **${gbp(B.best.extraValue)} a year** more.`);
+        if (next) out.push(`Bigger batteries add less each step: ${kwhf(next.capacity)} kWh would be worth ${gbp(next.extraValue)} a year.`);
+        out.push(`It pays for itself over ${nf(B.life)} years if it costs less than about **${gbp(B.best.breakEven)}** installed.`);
+      } else out.push('A battery would add little here: your home already uses nearly all of your solar power as it is made.');
+    }
+    if (wantsInv && I.best) {
+      const sz = nf(I.best.size, I.best.size % 1 ? 2 : 0);
+      out.push(`For the inverter, about **${sz} kW** suits your ${nf(I.kwp, 1)} kW of panels: it loses under 1% of the year’s power when the panels make more than it can pass on.`);
+      out.push(I.best.g98 ? `That is within the ${nf(I.g98Limit, 2)} kW per phase that can be fitted first and reported to the network operator afterwards (G98).` : `That is above ${nf(I.g98Limit, 2)} kW per phase, so on a single-phase supply your installer applies to the network operator before connecting (G99). They can advise whether a smaller inverter is worth it to avoid that.`);
+      if (wantsBatt && B.best) out.push('A hybrid inverter runs the panels and the battery together, so one box does both.');
+    }
+    return out;
+  }
+  const batteryTable = (B) => ({ head: ['Battery', 'Solar used at home', 'Extra a year', 'Pays back if under'], rows: [['None', pctf(B.base.selfShare), '—', '—']].concat(B.rows.map(r => [kwhf(r.capacity) + ' kWh', pctf(r.selfShare), gbp(r.extraValue), gbp(r.breakEven)])), mark: B.best ? B.rows.indexOf(B.best) + 1 : -1 });
+  const storageNote = (ctx, wantsBatt, wantsInv) => [wantsBatt ? `Battery figures come from your year of hourly results and a typical home’s use: power you would have sold at ${nf(ctx.prices.exportPrice, 1)}p is used instead of buying at ${nf(ctx.prices.importPrice, 1)}p. Prices are held flat; battery prices are not included.` : '', wantsInv ? 'Inverter figures use hourly averages, which hide brief peaks.' : ''].filter(Boolean).join(' ');
 
   /** What a question may use: see customer.js for how it is filled in */
   async function answer(question, ctx) {
@@ -211,9 +236,28 @@
         break;
       }
       case 'battery': {
-        if (yr.battery) res.text = `With a ${nf(yr.battery.capacity)} kWh battery you would use about **${nf(yr.battery.selfShare * 100)}%** of your solar power at home instead of ${nf(yr.selfShare * 100)}%. That is roughly ${nf(yr.battery.extraKwh)} kWh more a year kept out of the grid.`;
-        else res.text = 'I have not worked out a battery for this plan yet.';
-        res.note = 'A battery stores spare daytime power for the evening. Whether it pays back depends on its price, which is not in this plan.';
+        const st = ctx.storage, lower = q.toLowerCase();
+        if (!st) {
+          if (yr.battery) res.text = `With a ${nf(yr.battery.capacity)} kWh battery you would use about **${nf(yr.battery.selfShare * 100)}%** of your solar power at home instead of ${nf(yr.selfShare * 100)}%. That is roughly ${nf(yr.battery.extraKwh)} kWh more a year kept out of the grid.`;
+          else res.text = 'I have not worked out a battery for this plan yet.';
+          res.note = 'A battery stores spare daytime power for the evening. Whether it pays back depends on its price, which is not in this plan.';
+          break;
+        }
+        const wantsInv = /inverter|hybrid/.test(lower), wantsBatt = /batter|storage|store/.test(lower) || !wantsInv;
+        const parts = storageText(st, ctx, wantsBatt, wantsInv);
+        res.text = parts.join(' ');
+        if (wantsBatt) res.table = batteryTable(st.battery);
+        res.note = storageNote(ctx, wantsBatt, wantsInv);
+        res.chips = ['Which battery and inverter brands would suit me?', 'How long until it pays for itself?'];
+        if (/\b(cost|costs|price|prices|how much (is|are|does|do) (a|the)? ?(battery|batteries|inverter))/.test(lower)) res.ai = 'products';
+        break;
+      }
+      case 'brands': {
+        const st = ctx.storage, B = st && st.battery.best, I = st && st.inverter.best;
+        if (st && /capacit|size|how big|system/.test(q.toLowerCase())) { res.text = storageText(st, ctx, true, true).join(' '); res.table = batteryTable(st.battery); res.note = storageNote(ctx, true, true); }
+        else res.text = st ? `For your plan the sizes to look for are ${B ? `a **${nf(B.capacity, B.capacity % 1 ? 1 : 0)} kWh battery** and ` : ''}a **${nf(I.size, I.size % 1 ? 2 : 0)} kW ${B ? 'hybrid ' : ''}inverter**${B ? ' (one box that runs the panels and the battery)' : ''}.` : 'I can look up brands that suit your plan.';
+        res.ai = 'products';
+        res.chips = ['What if I add a battery?', 'What size inverter do I need?'];
         break;
       }
       case 'selfuse': {
@@ -277,7 +321,7 @@
           res.note = [res.note, tail(range)].filter(Boolean).join(' ');
           res.chips = ['How much is that worth?', 'Which is the best day?'];
         } else if (kind === 'energy' || kind == null && yr) {
-          if (kind == null) { res.text = 'I did not quite follow that. You can ask things like:'; res.chips = SUGGESTED.slice(0, 5); res.fallback = true; break; }
+          if (kind == null) { res.text = 'I did not quite follow that. You can ask things like:'; res.chips = SUGGESTED.slice(0, 5); res.fallback = true; res.ai = 'general'; break; }
           res.text = `Over a year your plan should make about **${nf(yr.kwh)} kWh**, which is ${nf(yr.specific)} kWh for every kW of panels. ${ctx.range ? `For ${ctx.range.label}, about ${nf(ctx.range.kwh, ctx.range.kwh < 100 ? 1 : 0)} kWh.` : ''}`;
           res.chips = ['How much will I save?', 'Which is the best month?'];
         }
@@ -285,7 +329,7 @@
     }
     return res;
   }
-  const SUGGESTED = ['How much will I save?', 'How long until it pays for itself?', 'How much power will I make tomorrow?', 'How much did my panels make last July?', 'Does shade matter?', 'When should I run the dishwasher?', 'What if I add a battery?', 'How does this work?'];
+  const SUGGESTED = ['How much will I save?', 'How long until it pays for itself?', 'How much power will I make tomorrow?', 'How much did my panels make last July?', 'Does shade matter?', 'When should I run the dishwasher?', 'What if I add a battery?', 'Which battery and inverter brands would suit me?', 'How does this work?'];
 
   const api = { parseWhen, intent, answer, labelRange, SUGGESTED, KIND_NOTE, kindOf, verbFor: (range, now, off = 0) => verb(range, todayOf(now, off)) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

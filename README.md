@@ -14,6 +14,8 @@ The twin has two faces. **Alt+M** switches between them anywhere in the app (als
   - **Pick any dates** from 1950 up to three years ahead, up to 12 months at a time, with quick choices (today, next/last 7 days, this/last month, last/next 12 months). Power is worked out hour by hour from: the **7-day forecast** for the coming week; **recorded weather** for the past (the last 12 months' ERA5 run already made for the yield, ERA5 fetched for older dates, Open-Meteo's archived forecasts for the last few days ERA5 has not published yet); and for dates beyond the forecast, **typical weather**: the same dates in the last 12 months, labelled as a guide, not a forecast. The result gives kWh and its value (matched hour by hour against a typical home's use and priced at the import and export rates), day tiles with a weather word for up to 14 days, daily bars up to 62 days and monthly bars beyond (click a month to open it).
   - **Watch the sun**: for any day in the range, the plan from above with the sun's direction, shadows of every object on the ground, and each panel coloured by how much of it the sun reaches (from the same per-cell line traces as the developer view). A slider runs from sunrise to sunset; *Play* moves at slow, normal or fast speed and can carry on through every day of the range. Beside it: time, sun height and direction, power now, shade on the panels, energy so far and for the day, the day's power curve with a moving marker, and the sun's height through the day against the longest and shortest days.
   - **Ask about your solar**: questions in plain English, answered from the site's own results by rules in the browser (`src/ask.js`; no AI service). It reads dates ("tomorrow", "last July", "5–12 July 2025", "next week", "in winter", "21/06/2026") and topics (production, savings, payback, CO₂, battery, self-use, shade, best day or month, cloud, when to run appliances, the plan, how it works). A question with dates simulates them and moves the date picker to match; "show me the sun on 21 June" plays that day.
+  - **Batteries and inverters** are answered from the site's own year of hourly results (`batteryOptions` and `inverterOptions` in `src/finance.js`). For 2.5, 5, 7.5, 10 and 13.5 kWh it gives the share of solar used at home, the extra value a year (power moved from export to own use at the price gap) and the installed price at which the battery pays back over 10 years; it recommends the largest size whose last step still adds at least a quarter as much per kWh as the first. The inverter is the smallest standard size losing under 1% of the year to clipping, with at most 1.3 kW of panels per kW; the answer says whether it is within G98 (3.68 kW per phase: fit, then notify within 28 days) or needs a G99 application first.
+  - **AI answers with web sources** (optional): questions about brands, products and prices, and anything the rules don't understand, go to the ARIEN Ask service (`tools/ask-worker/`, a Cloudflare Worker that calls Claude with its web search tool and keeps the API key). It receives the question, the last three questions and answers, and the site's figures (plan, yearly results, prices, battery and inverter sizing, position rounded to about 10 km; no name or address), and returns an answer with the pages it cited. Answers are shown as text with a short list of source links and a note that AI can be wrong. Set the service's address in Developer mode → World → Site settings for visitors → **AI answers service** (*Try it here* for this browser only, *Publish* for visitors). Without it, brand questions get the sizes and a note that live suggestions are not switched on. Setup and costs: `tools/ask-worker/README.md` (about $0.08 a question on Claude Sonnet 5.5, $0.03 on Haiku 5.5, mostly web searches).
   - **How this is worked out** (folded away) names the weather sources, model, number of traced cells, losses and prices for those who want them.
   - Customers can still open the planner (*Change my design*) or the 3D twin (*See it in 3D*); a **← My solar plan** button at the top brings them back.
 - **Developer mode** is the full studio, unchanged.
@@ -165,6 +167,8 @@ python3 build.py              # src/* → index.html
 node test/physics.test.js     # physics and weather unit tests
 node test/account.test.js     # account bridge: conversions and the message channel
 node test/ask.test.js         # customer questions: dates, topics, answers
+node test/storage.test.js     # battery and inverter sizing
+node test/ask_worker.test.mjs # AI answers service
 # headless browser checks (need: npm install cesium@1.146.0 three@0.147.0 chart.js@4.4.1)
 ARIEN_DEPS=node_modules python3 test/run_browser.py /tmp/shots full
 ARIEN_DEPS=node_modules python3 test/admin_check.py /tmp/admin
@@ -250,6 +254,7 @@ src/charts.js      shared Chart.js styling
 src/dashboard.js   Dashboard tab
 src/customer.js    Customer mode: overview, plan from above, any dates, sun simulation, questions
 src/ask.js         plain-English questions: dates, topics and answers from the site's results (no DOM)
+tools/ask-worker/  optional AI answers service (Cloudflare Worker calling Claude with web search); README has setup and costs
 src/report.js      PDF site report (jsPDF, loaded on first use)
 src/models.js      object models (trees, hedges, walls, chimneys, buildings, drawn buildings, poles) at 3 levels of detail, exported as glTF
 src/app.js         Cesium world, arrays/objects, simulation loop, visuals, UI
@@ -258,6 +263,9 @@ build.py           inlines everything into index.html (what GitHub Pages serves)
 test/physics.test.js   node test/physics.test.js
 test/account.test.js   node test/account.test.js
 test/ask.test.js       node test/ask.test.js (date reading, topics, answers)
+test/storage.test.js   node test/storage.test.js (battery and inverter sizing)
+test/ask_worker.test.mjs  node test/ask_worker.test.mjs (AI answers service, Claude API mocked)
+test/ask_ai_check.py   Ask box in the browser: sizing, brands, AI answers and sources (service mocked), admin setting
 test/customer_check.py   Customer mode: Alt+M, overview, forecast/recorded/typical dates, sun simulation, questions, phone width
 test/account_check.py  the twin inside a copy of the web app's /twin page (handler as published 10 Nov 2026)
 test/run_browser.py    headless Chrome check with mocked CDN, tiles and weather

@@ -382,6 +382,10 @@
           <div class="field"><label for="ad-wx">Weather period visitors start with</label>
             <select id="ad-wx"><option value="forecast">Next 7 days</option><option value="current">Now (yesterday to tomorrow)</option></select></div>
           <label class="toggle"><input type="checkbox" id="ad-auto" checked><span>Connect automatically when visitors open the site</span></label>
+          <div class="field"><label for="ad-ai">AI answers service</label>
+            <input id="ad-ai" type="url" spellcheck="false" autocomplete="off" placeholder="https://arien-ask.your-name.workers.dev/ask">
+            <p class="hint">Lets customers ask about battery and inverter brands, prices and anything else, answered by Claude with a web search and sources. Set it up with <code>tools/ask-worker/README.md</code>. Leave empty to keep to the built-in answers.</p>
+            <button class="btn" id="ad-ai-try" type="button">Try it here</button></div>
         </fieldset>
         <button class="btn primary wide" id="ad-publish">Publish settings</button>
         <button class="btn ghost wide" id="ad-download">Download config.json instead</button>
