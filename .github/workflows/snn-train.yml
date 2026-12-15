@@ -1,0 +1,128 @@
+# Trains ARIEN SNN-1 on Open Climate Fix's uk_pv (2023 train, 2024 test) with Open-Meteo historical
+# forecasts, then rebuilds the twin's model file and test reference and commits everything to this
+# branch. Needs the repository secret HF_TOKEN: a read-only Hugging Face token whose account has accepted
+# the conditions of huggingface.co/datasets/openclimatefix/uk_pv.
+#
+# Weather uses Open-Meteo's free API, paced to stay under 10,000 weighted calls a day (about 2 hours).
+# Its terms treat research at a company as commercial use: this run is a pilot. With a paid key, add
+# the secret OPEN_METEO_KEY and the run uses it with no pacing.
+name: Train SNN-1
+
+on:
+  push:
+    branches: [snn-train]
+    paths: [ml/arien-snn/**, .github/workflows/snn-train.yml]
+  workflow_dispatch:
+    inputs:
+      n_systems: { description: "PV systems", default: "250" }
+      epochs: { description: "Max epochs", default: "30" }
+
+permissions:
+  contents: write
+
+concurrency:
+  group: snn-train
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      N_SYSTEMS: ${{ github.event.inputs.n_systems || '250' }}
+      EPOCHS: ${{ github.event.inputs.epochs || '30' }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the Hugging Face token
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          if [ -z "$HF_TOKEN" ]; then
+            echo "::error::Add a read-only Hugging Face token as the repository secret HF_TOKEN (Settings > Secrets and variables > Actions > New repository secret), then re-run this job."
+            exit 1
+          fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install (CPU PyTorch)
+        run: |
+          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet -r ml/arien-snn/requirements-train.txt
+
+      - name: Package tests
+        run: python -m pytest -q ml/arien-snn/tests
+
+      - name: Download uk_pv (metadata, bad_data, 30-minute 2023 and 2024; about 0.9 GB)
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          python - <<'EOF'
+          from huggingface_hub import snapshot_download
+          snapshot_download("openclimatefix/uk_pv", repo_type="dataset", local_dir="data/uk_pv",
+                            allow_patterns=["metadata.csv", "bad_data.csv",
+                                            "30_minutely/year=2023/*", "30_minutely/year=2024/*"])
+          EOF
+          du -sh data/uk_pv; ls data/uk_pv
+
+      - name: Restore the weather cache
+        uses: actions/cache/restore@v4
+        with:
+          path: wx-cache
+          key: snn-wx-${{ github.run_id }}
+          restore-keys: snn-wx-
+
+      - name: Train SNN-1 and baselines
+        env:
+          OPEN_METEO_KEY: ${{ secrets.OPEN_METEO_KEY }}
+        run: |
+          KEY_ARG=""; [ -n "$OPEN_METEO_KEY" ] && KEY_ARG="--wx-api-key $OPEN_METEO_KEY"
+          python ml/arien-snn/scripts/run_pipeline.py --data data/uk_pv --years 2023 2024 \
+            --n-systems "$N_SYSTEMS" --epochs "$EPOCHS" --wx-cache wx-cache --out run --threads 4 $KEY_ARG
+
+      - name: Save the weather cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: wx-cache
+          key: snn-wx-${{ github.run_id }}
+
+      - name: Build the twin's model file and test reference
+        run: |
+          python tools/snn/build_snn_asset.py --run run --out src/snn-model.json
+          python tools/snn/make_reference.py --snn-src ml/arien-snn --run run --out test/fixtures/snn_reference.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Twin SNN test (reported, not blocking)
+        id: twintest
+        run: |
+          set +e
+          node test/snn.test.js | tee twin-test.txt
+          echo "status=$([ ${PIPESTATUS[0]} -eq 0 ] && echo passed || echo failed)" >> "$GITHUB_OUTPUT"
+
+      - name: Commit the trained model
+        run: |
+          D="ml/runs/$(date -u +%Y-%m-%d)-run${{ github.run_id }}"
+          mkdir -p "$D"
+          cp run/arien_snn1.onnx run/arien_snn1.json run/report.json run/log.txt run/systems.csv \
+             run/*_history.json run/*.pt twin-test.txt "$D"/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$D" src/snn-model.json test/fixtures/snn_reference.json
+          git commit -m "SNN-1 trained on uk_pv 2023, tested on 2024 (run ${{ github.run_id }}); twin test ${{ steps.twintest.outputs.status }}"
+          git push origin HEAD:snn-train
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: snn-run-${{ github.run_id }}
+          path: |
+            run/
+            !run/test_set.npz
+            twin-test.txt
