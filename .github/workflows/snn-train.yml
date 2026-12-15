@@ -94,6 +94,7 @@ jobs:
         run: |
           python tools/snn/build_snn_asset.py --run run --out src/snn-model.json
           python tools/snn/make_reference.py --snn-src ml/arien-snn --run run --out test/fixtures/snn_reference.json
+          python build.py
 
       - uses: actions/setup-node@v4
         with:
@@ -114,7 +115,7 @@ jobs:
              run/*_history.json run/*.pt twin-test.txt "$D"/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$D" src/snn-model.json test/fixtures/snn_reference.json
+          git add "$D" src/snn-model.json test/fixtures/snn_reference.json index.html
           git commit -m "SNN-1 trained on uk_pv 2023, tested on 2024 (run ${{ github.run_id }}); twin test ${{ steps.twintest.outputs.status }}"
           git push origin HEAD:snn-train
 
