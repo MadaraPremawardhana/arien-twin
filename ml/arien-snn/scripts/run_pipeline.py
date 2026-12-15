@@ -41,6 +41,8 @@ def main(argv=None):
     ap.add_argument("--min-coverage", type=float, default=0.6, help="share of each year's hours with data")
     ap.add_argument("--max-wx-calls", type=float, default=9000, help="Open-Meteo weighted calls for the whole run (free API: 10,000 a day)")
     ap.add_argument("--threads", type=int, default=2)
+    ap.add_argument("--allow-partial-weather", action="store_true",
+                    help="if Open-Meteo refuses (e.g. daily limit), train with the cells already cached")
     ap.add_argument("--calls-per-hour", type=float, default=None, help="weather pacing; default 4,500 without a key")
     a = ap.parse_args(argv)
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
@@ -91,10 +93,15 @@ def main(argv=None):
 
     cells = sorted({weather.grid_key(r.lat, r.lon) for r in sel.itertuples()})
     log(f"weather cells: {len(cells)} ({a.wx_source})")
-    parts = {}
+    parts, wx_cover = {}, {}
     for y in a.years:
         wx = weather.cached(cells, y, a.wx_cache, source=a.wx_source, api_key=a.wx_api_key,
-                            calls_per_hour=a.calls_per_hour, log=log)
+                            calls_per_hour=a.calls_per_hour, log=log, allow_partial=a.allow_partial_weather)
+        wx_cover[y] = len(wx)
+        no_wx = sel[~sel.ss_id.isin([r.ss_id for r in sel.itertuples() if weather.grid_key(r.lat, r.lon) in wx])]
+        if len(no_wx):
+            log(f"{y}: weather for {len(wx)} of {len(cells)} cells; {len(no_wx)} systems without weather "
+                f"({ {k: int(v) for k, v in no_wx.role.value_counts().items()} }) are left out of {y}")
         d = dataset.build(sel, hourly[hourly.hour.dt.year.isin([y, y + 1])], wx, y)
         log(f"{y}: {d['stats']}")
         parts[y] = d
@@ -110,7 +117,7 @@ def main(argv=None):
     np.savez_compressed(out / "test_set.npz", **{k: te[k] for k in ("X", "Y", "M", "ss_id", "date")})
 
     report = {"years": a.years, "n_systems": len(sel), "wx_source": a.wx_source, "grid_deg": a.grid_deg,
-              "orientation_check": conv, "dataset": "openclimatefix/uk_pv (CC BY 4.0, Sheffield Solar)",
+              "orientation_check": conv, "weather_cells": {"total": len(cells), "fetched": wx_cover}, "dataset": "openclimatefix/uk_pv (CC BY 4.0, Sheffield Solar)",
               "samples": {"train": len(tr["X"]), "val": len(va["X"]), "test": len(te["X"])}, "models": {}}
     pr = train.fit_pr(tr["X"], tr["Y"], tr["M"])
     import torch

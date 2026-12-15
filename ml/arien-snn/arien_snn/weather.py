@@ -39,6 +39,10 @@ def _frame(block: dict) -> pd.DataFrame:
     return df
 
 
+class DailyLimit(RuntimeError):
+    """Open-Meteo refused with its daily limit: waiting in the same run will not help."""
+
+
 def weighted_calls(n_locations: int, n_days: int, n_vars: int = len(config.WEATHER_VARS)) -> float:
     """Open-Meteo counts a request as several calls when it asks for more than 10 variables or more
     than two weeks of data, once per location."""
@@ -89,6 +93,8 @@ def fetch(points: list[tuple[float, float]], start: str, end: str, source: str =
                     r, err = None, str(e)
                 if r is not None and r.status_code == 200:
                     break
+                if r is not None and r.status_code == 429 and "daily" in r.text.lower():
+                    raise DailyLimit(f"Open-Meteo daily limit: {r.text[:200]}")
                 if r is not None and r.status_code not in (429, 500, 502, 503, 504):
                     raise RuntimeError(f"Open-Meteo {r.status_code}: {r.text[:300]}")
                 attempt += 1
@@ -117,9 +123,11 @@ def fetch(points: list[tuple[float, float]], start: str, end: str, source: str =
 
 
 def cached(points: list[tuple[float, float]], year: int, cache_dir: str | Path,
-           source: str = "historical-forecast", batch: int = 10, **kw) -> dict[tuple[float, float], pd.DataFrame]:
+           source: str = "historical-forecast", batch: int = 10, allow_partial: bool = False,
+           **kw) -> dict[tuple[float, float], pd.DataFrame]:
     """Per grid cell and year parquet cache in `cache_dir/source/`, written batch by batch so an
-    interrupted run resumes where it stopped."""
+    interrupted run resumes where it stopped. With allow_partial, a refusal (daily limit, or no answer
+    after the retries) ends the fetching and returns the cells that are cached."""
     d = Path(cache_dir) / source
     d.mkdir(parents=True, exist_ok=True)
     have, need = {}, []
@@ -129,8 +137,15 @@ def cached(points: list[tuple[float, float]], year: int, cache_dir: str | Path,
             have[p] = pd.read_parquet(f)
         else:
             need.append(p)
+    log = kw.get("log", print)
     for i in range(0, len(need), batch):
-        got = fetch(need[i:i + batch], f"{year}-01-01", f"{year}-12-31", source=source, batch=batch, **kw)
+        try:
+            got = fetch(need[i:i + batch], f"{year}-01-01", f"{year}-12-31", source=source, batch=batch, **kw)
+        except RuntimeError as e:
+            if not allow_partial:
+                raise
+            log(f"  weather: stopped fetching {year} ({e}); {len(have)} of {len(points)} cells available")
+            break
         for p, df in got.items():
             df.to_parquet(d / f"{p[0]:.3f}_{p[1]:.3f}_{year}.parquet")
             have[p] = df

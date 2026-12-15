@@ -81,7 +81,7 @@ jobs:
         run: |
           KEY_ARG=""; [ -n "$OPEN_METEO_KEY" ] && KEY_ARG="--wx-api-key $OPEN_METEO_KEY"
           python ml/arien-snn/scripts/run_pipeline.py --data data/uk_pv --years 2023 2024 \
-            --n-systems "$N_SYSTEMS" --epochs "$EPOCHS" --wx-cache wx-cache --out run --threads 4 $KEY_ARG
+            --n-systems "$N_SYSTEMS" --epochs "$EPOCHS" --wx-cache wx-cache --out run --threads 4 --allow-partial-weather $KEY_ARG
 
       - name: Save the weather cache
         if: always()

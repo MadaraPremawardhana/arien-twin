@@ -161,3 +161,21 @@ def test_weather_fetch_retries_and_paces(monkeypatch):
     # pacing: 2 points x 1 year = 52.3 weighted calls at 4,500/h -> about 42 s per full batch
     assert any(35 < s < 45 for s in sleeps[1:])
     assert weather.weighted_calls(1, 366) == pytest.approx(26.14, abs=0.01)
+
+
+def test_daily_limit_stops_at_once_and_partial_cache_is_used(tmp_path, monkeypatch):
+    import httpx
+    from arien_snn import weather
+    sleeps = []
+    monkeypatch.setattr(weather.time, "sleep", lambda s: sleeps.append(s))
+    hours = pd.date_range("2024-01-01 01:00", periods=24, freq="h", tz="UTC")
+    cached_df = pd.DataFrame({v: 1.0 for v in config.WEATHER_VARS}, index=hours)
+    d = tmp_path / "historical-forecast"; d.mkdir()
+    cached_df.to_parquet(d / "52.000_-1.000_2024.parquet")
+    daily = lambda req: httpx.Response(429, json={"error": True, "reason": "Daily API request limit exceeded. Please try again tomorrow."})
+    client = httpx.Client(transport=httpx.MockTransport(daily))
+    pts = [(52.0, -1.0), (53.0, -2.0)]
+    with pytest.raises(weather.DailyLimit):
+        weather.cached(pts, 2024, tmp_path, client=client, log=lambda *a: None)
+    got = weather.cached(pts, 2024, tmp_path, client=client, log=lambda *a: None, allow_partial=True)
+    assert list(got) == [(52.0, -1.0)] and sleeps == []      # no waiting on a daily refusal
