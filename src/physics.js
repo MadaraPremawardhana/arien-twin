@@ -189,6 +189,16 @@
   const MODEL_KEYS = ['kasten', 'balint', 'rwghi', 'karamov', 'hdkr'];
   // USM-1 (experimental): hour means from weather.js (series.usm), disaggregated like the API radiation, then HDKR
   // with the snow-dependent ground albedo, as in the paper (Section 4.7).
+  /**
+   * SNN-1: the spiking neural network forecaster from the ARIEN Machine Learning project (src/snn.js). It is learned
+   * from measured UK home generation, so it gives power directly; app.js runs it. Its irradiance readout (and the
+   * optional shading ratio) is HDKR's, defined below. Experimental and Developer mode only; not in the seasonal rule.
+   */
+  MODELS.snn1 = {
+    label: 'SNN-1 spiking neural network (learned)', paneLabel: 'SNN\u20111 (learned)', short: 'SNN-1', experimental: true, learned: true,
+    horizontal(ctx, P) { return MODELS.hdkr.horizontal(ctx, P); },
+    transpose(h, ctx, n, tilt, P) { return MODELS.hdkr.transpose(h, ctx, n, tilt, P); }
+  };
   MODELS.usm1 = {
     label: 'USM-1 Unified Sky Model', paneLabel: 'USM\u20111', short: 'USM-1', input: 'cloud layers, rain, snow, humidity, pressure, aerosol', experimental: true,
     horizontal(ctx) {

@@ -709,3 +709,9 @@ svg.wx .cl { stroke: #b9cbd8; fill: rgba(185, 203, 216, 0.18); }
 .cu-guide a { color: var(--sky); text-decoration: none; } .cu-guide a:hover { text-decoration: underline; }
 .cu-guide span { color: var(--muted); font-size: 12px; line-height: 1.4; }
 .cu-handoff { display: inline-block; margin-top: 6px; font-size: 12.5px; text-align: left; }
+/* SNN-1 model card (Developer mode, Models panel) */
+.snn-card:empty { display: none; }
+.snn-card { font-size: 12.5px; line-height: 1.45; border: 1px solid var(--line, rgba(255,255,255,.12)); border-left: 3px solid #ff8a4c; border-radius: 8px; padding: 8px 10px; margin: 6px 0; }
+.snn-card p { margin: 4px 0; } .snn-card .hint { color: var(--muted); }
+.snn-card .snn-warn { color: var(--warn); }
+.snn-card code { font-size: 11.5px; }

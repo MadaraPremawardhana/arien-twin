@@ -305,6 +305,9 @@
           <div class="check-list" id="model-compare"></div>
           <button class="btn" id="model-all">Run all physics models</button>
           <p class="status" id="model-usm-status" role="status"></p>
+          <p class="status" id="model-snn-status" role="status"></p>
+          <div class="snn-card" id="model-snn-card"></div>
+          <label class="toggle"><input type="checkbox" id="model-snn-shade"><span>Apply the twin’s shading to SNN-1</span></label>
           <p class="hint"><b>USM-1</b> (experimental) is the Unified Sky Model from the PV Science paper (Premawardhana, Nov 2026): Bird clear sky with pressure, humidity and CAMS aerosol, three cloud layers, rain and snow, then HDKR onto the panels with a snow-dependent ground albedo. Its extra inputs load only when it is in use. Not yet validated against ground measurements, and not part of the seasonal rule.</p>
         </div>
         <div class="field">
@@ -666,6 +669,8 @@
 <script>/*@@CHARTS@@*/</script>
 <script>/*@@FINANCE@@*/</script>
 <script>/*@@DASHBOARD@@*/</script>
+<script>/*@@SNN@@*/</script>
+<script>/*@@SNNMODEL@@*/</script>
 <script>/*@@PRODUCTS@@*/</script>
 <script>/*@@ASK@@*/</script>
 <script>/*@@CUSTOMER@@*/</script>

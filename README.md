@@ -184,6 +184,7 @@ node test/account.test.js     # account bridge: conversions and the message chan
 node test/ask.test.js         # customer questions: dates, topics, answers
 node test/storage.test.js     # battery and inverter sizing
 node test/ask_worker.test.mjs # AI answers service
+node test/snn.test.js         # SNN-1 parity with pvlib and ONNX Runtime
 # headless browser checks (need: npm install cesium@1.146.0 three@0.147.0 chart.js@4.4.1)
 ARIEN_DEPS=node_modules python3 test/run_browser.py /tmp/shots full
 ARIEN_DEPS=node_modules python3 test/admin_check.py /tmp/admin
@@ -232,6 +233,7 @@ All in `src/physics.js`, unit-tested in `test/physics.test.js` (276 checks, incl
 | Shading | Beam only; line trace per cell (or 2×2 per cell) to the sun against other panels, placed objects and drawn buildings (canopy transparency, multiplied through several canopies) and the 3D-tile skyline; losses charged per cause | No bypass-diode or mismatch model; diffuse not shaded; multiplying canopy transparencies is our rule (the thesis treats canopies as solid) |
 | Seasonal rule | Summer (Jun–Aug) → RW-GHI, spring (Mar–May) → HDKR, autumn/winter → K–N; flipped for the southern hemisphere | From the company brief |
 | **USM-1** (experimental) | Unified Sky Model, Premawardhana (Nov 2026), Section 4 and Table 1 (nine global coefficients). See below | Not part of the seasonal rule; not validated on ground data |
+| **SNN-1** (experimental, learned, Developer mode only) | ARIEN Machine Learning spiking network (`arien_snn1.onnx`), run in the page. See below | **The model in this build is a stand-in trained on synthetic data**; losses and shading handling need PV Science sign-off |
 
 ### USM-1 (experimental)
 
@@ -255,11 +257,34 @@ Pick it under **Models** as the live model or in the comparison; it is labelled 
   - Archived forecasts (Open-Meteo best match), 19 Aug – 18 Nov 2026, 938 hours: nRMSE 31.0%, MBE +27 W/m². The paper notes that the coefficients belong to the weather source; they were fitted on ERA5, IFS and ICON.
 - **Choices the paper leaves open** (for PV Science): sub-steps at the midpoints of six 10-minute slices; geometric zenith without refraction; precipitable water floored at 0.1 cm as in pvlib; van Heuklon's longitude term coded as in Wilson's implementation.
 
+### SNN-1 (experimental, learned; Developer mode only)
+
+SNN-1 is the spiking neural network from the ARIEN Machine Learning project (`arien-snn` package: Linear 24→64 → LIF → Linear 64→64 → recurrent LIF → read of each hour's spike counts, 4 sub-steps an hour, one UTC day at a time). It predicts AC output per kWp from 24 hourly features (sun geometry, pvlib clear sky and transposition, Open-Meteo weather, panel tilt and orientation, latitude, day of year).
+
+- **Where:** Developer mode → **Models**: as the live model or in the comparison, with a model card (training data, test scores) and the switch *Apply the twin's shading to SNN-1*. User mode never uses it: switching to User mode puts the previous physics model back, and switching to Developer mode brings SNN-1 back.
+- **The model file in this build is a stand-in.** No run on real `uk_pv` data existed when it was integrated (15 Dec 2026), so `src/snn-model.json` was built from the package's own synthetic fixture (`make_fixture.py`, 24 systems, 102 s on CPU). The card says so in orange. Its outputs and scores say nothing about real accuracy.
+- **Dropping in the real model** (after `scripts/run_pipeline.py` on real data has written a run folder with `arien_snn1.onnx`, `model_card.json`, `report.json`):
+  ```
+  python tools/snn/build_snn_asset.py --run /path/to/runs/real-v1 --out src/snn-model.json
+  python tools/snn/make_reference.py --snn-src /path/to/arien-snn --run /path/to/runs/real-v1 --out test/fixtures/snn_reference.json
+  python3 build.py && node test/snn.test.js
+  ```
+  `build_snn_asset.py` reads the weights out of the ONNX file, so nothing else changes. Leave out `--synthetic` for a real run and the warning disappears.
+- **How it runs:** `src/snn.js` re-implements the feature pipeline and the network in plain JavaScript (no ONNX Runtime download): NREL SPA sun position with pvlib's settings (ΔT 67 s, refraction 0.5667°), Ineichen clear sky with pvlib's Linke turbidity and altitude grids (Great Britain and Northern Ireland only, 139×131 cells, in the model file), isotropic transposition with albedo 0.2, Erbs split when the source has no DNI. One year for one array takes about 0.6 s.
+- **Checked against** the Python package (`test/snn.test.js`, fixtures from `tools/snn/make_reference.py`, five synthetic-weather cases including a leap day, a day starting at noon, missing DNI and a midnight crossing): sun within 5e-7°, features within 1e-4 except kt (7.5e-4, from cs_ghi near the 20 W/m² cut), network output within 1.2e-7 kW/kWp of ONNX Runtime, daily energy identical. The browser check (`test/snn_check.py`) confirms the twin's power equals the network's output.
+- **Inputs:** DNI, low/mid/high cloud, humidity and precipitation are fetched only while SNN-1 is in use (one Open-Meteo request). A CSV upload has no cloud layers, so SNN-1 is unavailable there; sites outside the grid are refused with a message.
+- **In the twin:** the hourly output is interpolated to each time step at the hour midpoints and multiplied by each array's kWp. Two choices for PV Science to confirm:
+  - *Losses:* the network learned real homes' output, which already includes their losses, so the twin divides by (1 − system losses) before its results take the losses off again. Without this, losses would be counted twice.
+  - *Shading:* `uk_pv` already includes typical shading, so the twin's traced shading is **off by default**. With the switch on, each array's output is scaled by the HDKR irradiance with and without the traced shade.
+- **Data credit:** training data is Sheffield Solar's `uk_pv` (Open Climate Fix, CC BY 4.0, DOI 10.57967/hf/0878) with Open-Meteo weather.
+
 ## Layout
 
 ```
 src/physics.js     solar geometry, 5 models + USM-1 (experimental), thermal, ray casting, metrics (no DOM)
 src/weather.js     Open-Meteo URLs and parsing, weather cache, CSV import, interpolation
+src/snn.js         SNN-1: feature pipeline (SPA, Ineichen, transposition) and the spiking network, in JavaScript
+src/snn-model.json SNN-1 weights, model card, test scores and the GB clear-sky grids (built by tools/snn/build_snn_asset.py)
 src/panels.js      panel library from datasheets
 src/places.js      place, address and postcode search; automatic names; saved sites (this browser)
 src/account.js     ARIEN account bridge (inside arien.base44.app): messages, scene <-> SolarSite record, results
@@ -288,6 +313,8 @@ test/run_browser.py    headless Chrome check with mocked CDN, tiles and weather
 test/models_check.py   renders every object at each level of detail
 test/sites_check.py      My sites first, New site (save first, discard), open site marked, per-site dashboards (picker, row, kept results)
 test/usm1_check.py       USM-1: listed as experimental, inputs on demand, live power, period run, yield
+test/snn.test.js       node test/snn.test.js (SNN-1 against pvlib and ONNX Runtime fixtures)
+test/snn_check.py      SNN-1 in Developer mode: card, inputs on demand, power = network output, shading switch, yield, User mode, outside GB
 test/roof_snap_check.py  arrays dropped on gable, flat and ground surfaces; snap toggle and button
 test/buildings_check.py  object groups, drawing buildings in 3D and on the map, floors and roof, save and reopen
 tools/fetch_weather.py fills the weather-data branch (run by the workflow)

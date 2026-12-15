@@ -223,6 +223,31 @@
     return s.usm ? { ok: true } : { ok: false, why: 'No usable USM-1 inputs for these hours.' };
   }
 
+  // SNN-1 (learned, experimental) needs Open-Meteo's own DNI, cloud layers, humidity and measured rain, as in training
+  const SNN_VARS = ['direct_normal_irradiance', 'cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high', 'relative_humidity_2m', 'precipitation'];
+  /** Fetch what SNN-1 needs for a series loaded from Open-Meteo. Returns {ok, why}. */
+  async function ensureSnn(s, fetchImpl) {
+    if (s.snnInputs) return { ok: true };
+    const f = fetchImpl || fetch, o = s.opts;
+    if (!o) return { ok: false, why: 'SNN-1 needs Open-Meteo weather (cloud layers, humidity, DNI), which a CSV upload does not have.' };
+    const opts = { ...o };
+    if (opts.mode === 'year' && !(opts.start && opts.end)) Object.assign(opts, yearWindow());
+    if (!opts.start && s.time.length && opts.mode !== 'current' && opts.mode !== 'forecast') {
+      const day = (t) => new Date(t + (s.utcOffset || 0) * 1000).toISOString().slice(0, 10);
+      opts.start = day(s.start); opts.end = day(s.end);
+    }
+    const sfx = opts.mode === 'previous' ? `_previous_day${Math.max(1, Math.min(7, opts.leadDays | 0))}` : '';
+    let j = null;
+    try { const r = await f(usmUrl(opts, SNN_VARS)); j = await r.json(); if (!r.ok || !j || j.error) j = null; } catch (e) { j = null; }
+    if (!j || !mergeHourly(s, j, { cloud_cover_low: 'cL', cloud_cover_mid: 'cM', cloud_cover_high: 'cH' }, sfx)) return { ok: false, why: 'Open-Meteo did not return cloud cover by layer for this weather source.' };
+    mergeHourly(s, j, { relative_humidity_2m: 'rh' }, sfx);
+    if (mergeHourly(s, j, { precipitation: 'precip' }, sfx)) { s.precipFromCode = false; s.precipMeasured = true; }
+    s.snnDni = null;
+    if (mergeHourly(s, j, { direct_normal_irradiance: 'snnDniRaw' }, sfx)) { s.snnDni = s.snnDniRaw; delete s.snnDniRaw; }
+    s.snnInputs = true;
+    return { ok: true };
+  }
+
   function lerpAt(times, arr, t) {
     const n = times.length; if (!n) return NaN;
     if (t <= times[0]) return arr[0]; if (t >= times[n - 1]) return arr[n - 1];
@@ -260,7 +285,7 @@
     }
     const layers = s.cL && s.cM && s.cH ? [s.cL, s.cM, s.cH].map(a => lerpAt(s.time, a.map(v => v == null ? 0 : v), t)) : null;
     return {
-      usm, layers,
+      src: s, usm, layers,
       t, sun, N: Math.max(0, Math.min(1, lerpAt(s.time, s.cloud, t) / 100)),
       cloudPct: lerpAt(s.time, s.cloud, t), temp: lerpAt(s.time, s.temp, t), wind: Math.max(0, lerpAt(s.time, s.wind, t)),
       windDir: lerpAngleAt(s.time, s.windDir, t), precip: Math.max(0, lerpAt(s.time, s.precip, t)), snow: Math.max(0, lerpAt(s.time, s.snow, t)),
@@ -433,7 +458,7 @@
     return (j.results || []).map(r => ({ name: r.name, admin: [r.admin1, r.country].filter(Boolean).join(', '), lat: r.latitude, lon: r.longitude }));
   }
 
-  const api = { MODES, BASE_VARS, USM_VARS, AOD_DEFAULT, computeUsm, ensureUsm, usmUrl, CACHE_FILES, yearWindow, buildUrl, parseOpenMeteo, finalise, sample, lerpAt, parseCsv, describe, fetchSeries, fromCache, sliceHourly, geocode, WMO };
+  const api = { MODES, BASE_VARS, USM_VARS, SNN_VARS, AOD_DEFAULT, computeUsm, ensureUsm, ensureSnn, usmUrl, CACHE_FILES, yearWindow, buildUrl, parseOpenMeteo, finalise, sample, lerpAt, parseCsv, describe, fetchSeries, fromCache, sliceHourly, geocode, WMO };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ArienWeather = api;
 })(typeof window !== 'undefined' ? window : globalThis);

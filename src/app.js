@@ -15,12 +15,12 @@
   const breathe = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
 
   const DEFAULT_SITE = { name: 'Buckingham, UK', lat: 51.99564350977578, lon: -0.9906258867252853 };
-  const LIVE_KEYS = ['rwghi', 'hdkr', 'karamov', 'kasten', 'balint', 'usm1', 'seasonal'];
-  const MODEL_COLORS = { rwghi: '#f3b23c', hdkr: '#6cc3e8', karamov: '#a594f9', kasten: '#e5675c', balint: '#69c38a', usm1: '#f28cc8', seasonal: '#eef2f5' };
+  const LIVE_KEYS = ['rwghi', 'hdkr', 'karamov', 'kasten', 'balint', 'usm1', 'snn1', 'seasonal'];
+  const MODEL_COLORS = { rwghi: '#f3b23c', hdkr: '#6cc3e8', karamov: '#a594f9', kasten: '#e5675c', balint: '#69c38a', usm1: '#f28cc8', snn1: '#ff8a4c', seasonal: '#eef2f5' };
   const paneLabel = (k) => k === 'seasonal' ? 'Seasonal rule (thesis)' : PH.MODELS[k].paneLabel || PH.MODELS[k].label;
   const modelLabel = (k) => (k === 'seasonal' ? 'Seasonal rule (thesis)' : PH.MODELS[k].label) + (PH.MODELS[k] && PH.MODELS[k].experimental ? ' (experimental)' : ''); // reports and dashboard
   const modelShort = (k) => k === 'seasonal' ? 'Seasonal' : PH.MODELS[k].short;
-  const MODEL_NOTE = { rwghi: 'API GHI', hdkr: 'API GHI + DHI', karamov: 'cloud cover', kasten: 'cloud cover', balint: 'cloud cover', usm1: 'cloud layers, rain, snow, aerosol', seasonal: 'switches by season' };
+  const MODEL_NOTE = { rwghi: 'API GHI', hdkr: 'API GHI + DHI', karamov: 'cloud cover', kasten: 'cloud cover', balint: 'cloud cover', usm1: 'cloud layers, rain, snow, aerosol', snn1: 'spiking neural network, learned from UK homes', seasonal: 'switches by season' };
   const STORE_SCENE = 'arien-twin-scene-v1', STORE_KEYS = 'arien-twin-keys-v1';
   const MAX_RENDER_CELLS = 24000;
 
@@ -96,7 +96,7 @@
   const saveSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveScene, 600); };
   function sceneSnapshot() {
     return { v: 1, site: { name: state.site.name, lat: state.site.lat, lon: state.site.lon }, worldSrc: state.world.src,
-      arrays: state.arrays, objects: state.objects, zones: state.zones, designName: state.designName, finance: state.finance, live: state.live, compare: state.compare, params: state.params, thermalCa: state.thermalCa,
+      arrays: state.arrays, objects: state.objects, zones: state.zones, designName: state.designName, finance: state.finance, live: state.live, compare: state.compare, snnShade: !!state.snnShade, params: state.params, thermalCa: state.thermalCa,
       visuals: state.visuals, shadowsOn: state.shadowsOn, colourMode: state.colourMode,
       shadeOpts: { samples: state.shade.samples, channels: state.shade.channels } };
   }
@@ -112,6 +112,7 @@
     state.finance = s.finance && typeof s.finance === 'object' ? s.finance : {};
     if (s.live && LIVE_KEYS.includes(s.live)) state.live = s.live;
     if (s.compare) state.compare = { ...state.compare, ...s.compare };
+    if (s.snnShade != null) state.snnShade = !!s.snnShade;
     if (s.params) state.params = { ...clone(PH.DEFAULT_PARAMS), ...s.params };
     if (s.thermalCa) state.thermalCa = s.thermalCa;
     if (s.visuals) state.visuals = s.visuals;
@@ -867,6 +868,10 @@
     state.mode = m; applyMode(m);
     try { localStorage.setItem('arien-twin-mode', m); } catch (e) { /* storage blocked */ }
     if (!$('#boot').classList.contains('gone')) return; // the view follows once the app is up
+    // SNN-1 is a Developer-mode model: User mode uses the previous physics model, and Developer mode gets SNN-1 back
+    const liveTo = (k) => { state.live = k; state.sim.T = {}; state.run = null; state.yieldRes = null; state.forecastRes = null; const r = document.querySelector(`#model-live input[value="${k}"]`); if (r) r.checked = true; saveSoon(); };
+    if (m === 'customer' && state.live === 'snn1') { state.snnWasLive = true; liveTo(state.liveBeforeSnn || 'rwghi'); }
+    else if (m === 'dev' && state.snnWasLive && state.live !== 'snn1') { state.snnWasLive = false; liveTo('snn1'); }
     if (m === 'customer') {
       if (state.placing) stopPlacing(); closeDrawer(); toggleDash(false); if (state.sel) select(null);
       if (state.view === 'dashboard') setView('customer');
@@ -949,8 +954,94 @@
   }
   const usmInUse = () => state.live === 'usm1' || !!state.compare.usm1;
 
+  // ------------------------------------------------------------------ SNN-1 (experimental, learned): the ARIEN Machine Learning model
+  // The trained network (src/snn-model.json, built from arien_snn1.onnx by tools/snn/build_snn_asset.py) runs in the page
+  // on the same weather as the other models (src/snn.js). Developer mode only.
+  let snnModel = null, snnLoading = null;
+  const snnPending = new WeakMap(), snnCache = new WeakMap();
+  const snnInUse = () => state.mode !== 'customer' && (state.live === 'snn1' || !!state.compare.snn1);
+  function snnLoad() {
+    if (snnModel) return Promise.resolve(snnModel);
+    if (!window.ArienSNN || !window.ArienSnnModel) return Promise.reject(new Error('the SNN-1 model file is not in this build'));
+    return snnLoading || (snnLoading = ArienSNN.load(window.ArienSnnModel).then(m => { snnModel = m; renderSnnCard(); return m; }, e => { snnLoading = null; throw e; }));
+  }
+  /** Make sure SNN-1 can run on a weather series (model decoded, site covered, extra inputs fetched) */
+  async function ensureSnn(s, quiet = false) {
+    if (!s) return false;
+    let why = '';
+    try {
+      const m = await snnLoad();
+      if (!ArienSNN.covers(m, state.site.lat, state.site.lon)) why = 'it was trained on Great Britain only, and this site is outside the area it covers (Great Britain and Northern Ireland).';
+      else {
+        if (!s.snnInputs) {
+          if (!snnPending.has(s)) snnPending.set(s, WX.ensureSnn(s));
+          if (!quiet) setStatus('#model-snn-status', 'Loading SNN-1 inputs (DNI, cloud layers, humidity, rain)…');
+          const r = await snnPending.get(s);
+          if (!r.ok) { snnPending.delete(s); why = r.why; }
+        }
+      }
+    } catch (e) { why = e.message || String(e); }
+    if (why) { setStatus('#model-snn-status', 'SNN-1: ' + why, 'err'); if (!quiet) toast('SNN-1 is not available: ' + why, 'warn', 8000); return false; }
+    setStatus('#model-snn-status', `SNN-1 inputs loaded for ${s.time.length} hours${s.snnDni ? '' : ' (no DNI from this source: split from GHI with Erbs, as in training)'}.`, s.snnDni ? 'ok' : 'warn');
+    return true;
+  }
+  /** kW per kWp for each hour of a series, for one panel orientation (cached per series) */
+  function snnSeries(s, tilt, orient) {
+    let per = snnCache.get(s); if (!per) { per = new Map(); snnCache.set(s, per); }
+    const key = `${state.site.lat.toFixed(5)},${state.site.lon.toFixed(5)},${tilt.toFixed(2)},${orient.toFixed(2)},${s.snnDni ? 1 : 0}`;
+    let v = per.get(key);
+    if (!v) {
+      const hours = s.time.map((t, i) => ({ t, ghi: s.ghi[i], dni: s.snnDni ? s.snnDni[i] : null, dhi: s.snnDni ? s.dhi[i] : null, temp: s.temp[i], rh: s.rh ? s.rh[i] : null,
+        cL: s.cL ? s.cL[i] : null, cM: s.cM ? s.cM[i] : null, cH: s.cH ? s.cH[i] : null, wind: s.wind[i], precip: s.precip ? s.precip[i] : 0 }));
+      const y = ArienSNN.predict(snnModel, hours, state.site, tilt, orient);
+      v = { y: Array.from(y, x => (isFinite(x) ? x : 0)), mid: s.time.map(t => t - 1800000) };
+      per.set(key, v);
+    }
+    return v;
+  }
+  /** Panel tilt and compass orientation from the array's normal (east, north, up) */
+  const orientOf = (g) => ({ tilt: Math.acos(Math.max(-1, Math.min(1, g.n[2]))) * R2D, orient: ((Math.atan2(g.n[0], g.n[1]) * R2D) + 360) % 360 });
+  /**
+   * SNN-1's power at the sample's time. The network gives measured-style AC output per kWp (it learned real homes'
+   * losses), so it is divided by (1 − system losses) here: the twin's results apply those losses afterwards.
+   * The twin's own shading is applied as a ratio (HDKR irradiance with and without the traced shade) only when
+   * "Apply the twin's shading to SNN-1" is on, because the network already learned a typical UK amount of shading.
+   */
+  function snnPower(w, sunVec, trans, Tstate, arrs, gList) {
+    const s = w.src, ready = snnModel && s && s.snnInputs;
+    const ctx = { sun: w.sun, sunVec, N: w.N, api: w.api }, H = PH.MODELS.hdkr, h = H.horizontal(ctx, state.params);
+    const loss = 1 - finAssume().systemLosses / 100;
+    let totalW = 0, poaArea = 0, area = 0, tArea = 0;
+    arrs.forEach((a, ai) => {
+      const g = gList ? gList[ai] : (geoms.get(a.id) || geomFor(a));
+      const tp = H.transpose(h, ctx, g.n, g.tilt, state.params);
+      const nCells = a.rows * a.cols * a.cellsX * a.cellsY, tr = trans[ai];
+      let lit = nCells; if (tr && tp.beam > 0) { lit = 0; for (let k = 0; k < nCells; k++) lit += tr[k]; }
+      const full = (tp.beam + tp.diffuse + tp.ground) * nCells, shaded = tp.beam * lit + (tp.diffuse + tp.ground) * nCells;
+      const ratio = state.snnShade && full > 0 ? shaded / full : 1;
+      let kwPerKwp = 0;
+      if (ready) { const o = orientOf(g), v = snnSeries(s, o.tilt, o.orient); const y = WX.lerpAt(v.mid, v.y, w.t); kwPerKwp = isFinite(y) ? Math.max(0, y) : 0; }
+      totalW += kwPerKwp * PN.arrayKwp(a) * 1000 * ratio / loss;
+      const Gavg = shaded / Math.max(nCells, 1), T = PH.thermalEquilibrium(w.temp, Gavg, w.wind, a.eff, a.gammaPct / 100);
+      Tstate[a.id] = T;
+      const arA = a.panelW * a.panelL * a.rows * a.cols; area += arA; poaArea += Gavg * arA; tArea += T * arA;
+    });
+    return { kw: totalW / 1000, poa: area ? poaArea / area : 0, tcell: area ? tArea / area : w.temp, key: 'snn1', horiz: h };
+  }
+  function renderSnnCard() {
+    const el = $('#model-snn-card'); if (!el) return;
+    const f = window.ArienSnnModel; if (!f) { el.innerHTML = ''; return; }
+    const t = f.trained || {}, snn = (f.test || {}).snn || {}, others = Object.entries(f.test || {}).filter(([k]) => k !== 'snn');
+    const pct = (v) => v == null ? '—' : (v * 100).toFixed(1) + '%';
+    el.innerHTML = `${f.synthetic ? '<p class="snn-warn"><b>Stand-in weights.</b> This SNN-1 was trained on the package’s synthetic test data, so its output and the figures below say nothing about real accuracy. Build the model file from the real <code>uk_pv</code> run to replace it (see README, “SNN-1”).</p>' : ''}
+      <p><b>${escapeHtml(f.model || 'SNN-1')}</b> · ${f.net.hidden}+${f.net.hidden} spiking neurons, ${f.n_sub} sub-steps an hour · trained on ${t.n_systems ?? '?'} systems (${(t.years || []).join(', ')}), weather: ${escapeHtml(t.weather || '?')}</p>
+      <p>Test (unseen systems, unseen year): RMSE ${snn.RMSE != null ? snn.RMSE.toFixed(3) : '—'} kW/kWp, daily energy error ${pct(snn.daily_energy_MAPE)}${others.length ? ' · ' + others.map(([k, v]) => `${k.toUpperCase()} ${v.RMSE != null ? v.RMSE.toFixed(3) : '—'}`).join(', ') : ''}</p>
+      <p class="hint">Runs in this page from the trained ONNX file’s weights, matching ONNX Runtime and pvlib to 1e-7 (test/snn.test.js). Covers Great Britain and Northern Ireland. Power comes from the network, not from irradiance; the plane-of-array value shown is HDKR’s.</p>`;
+  }
+
   // ------------------------------------------------------------------ simulation
   function computePower(modelKey, w, sunVec, trans, Tstate, dtSec, arrs = state.arrays, gList = null) {
+    if (modelKey === 'snn1') return snnPower(w, sunVec, trans, Tstate, arrs, gList);
     const key = modelKey === 'seasonal' ? PH.seasonalModel(w.t, state.site.lat) : modelKey;
     const M = PH.MODELS[key];
     const ctx = { sun: w.sun, sunVec, N: w.N, api: w.api, usm: w.usm };
@@ -1144,6 +1235,7 @@
     const t0 = Math.ceil(s.start / step) * step, t1 = s.end;
     let keys = LIVE_KEYS.filter(k => state.compare[k] || k === state.live);
     if (keys.includes('usm1') && !(await ensureUsm(s, silent))) keys = keys.filter(k => k !== 'usm1');
+    if (keys.includes('snn1') && (state.mode === 'customer' || !(await ensureSnn(s, silent)))) keys = keys.filter(k => k !== 'snn1');
     if (!keys.length) keys = ['rwghi'];
     const out = { times: [], keys, kw: {}, poa: {}, tcell: {}, cloud: [], temp: [], ghi: [], sunAlt: [] };
     keys.forEach(k => { out.kw[k] = []; out.poa[k] = []; out.tcell[k] = []; });
@@ -1218,6 +1310,7 @@
       state.wx.series = series; state.site.elevation = series.elevation ?? state.site.elevation;
       resetSim(); state.run = null;
       if (usmInUse()) await ensureUsm(series, auto); else setStatus('#model-usm-status', '');
+      if (snnInUse()) await ensureSnn(series, auto);
       configureClock(mode === 'current' || mode === 'forecast');
       const hours = series.time.length;
       const warn = !series.hasRadiation ? ' No radiation columns: HDKR and Real-World GHI will read zero.' : '';
@@ -1888,11 +1981,16 @@ void main() {
     $('#model-live').innerHTML = LIVE_KEYS.map(k => `<label><input type="radio" name="live" value="${k}" ${k === state.live ? 'checked' : ''}><span class="swatch" style="background:${MODEL_COLORS[k]}"></span>${paneLabel(k)}${badge(k)}<small>${MODEL_NOTE[k]}</small></label>`).join('');
     $('#model-compare').innerHTML = LIVE_KEYS.map(k => `<label><input type="checkbox" value="${k}" ${state.compare[k] ? 'checked' : ''}><span class="swatch" style="background:${MODEL_COLORS[k]}"></span>${paneLabel(k)}${badge(k)}</label>`).join('');
     $('#model-live').addEventListener('change', async (e) => {
-      state.live = e.target.value; state.sim.T = {}; saveSoon();
+      if (e.target.value === 'snn1' && state.live !== 'snn1') state.liveBeforeSnn = state.live;
+      state.live = e.target.value; state.sim.T = {}; state.snnWasLive = false; saveSoon();
       if (state.live === 'usm1' && state.wx.series && !(await ensureUsm(state.wx.series))) return;
+      if (state.live === 'snn1' && state.wx.series && !(await ensureSnn(state.wx.series))) return;
       simulateNow(); if (state.run) { if (!state.run.keys.includes(state.live)) runPeriod(true); else renderDashboard(); }
     });
-    $('#model-compare').addEventListener('change', (e) => { state.compare[e.target.value] = e.target.checked; saveSoon(); if (e.target.value === 'usm1' && e.target.checked && state.wx.series) ensureUsm(state.wx.series); });
+    $('#model-compare').addEventListener('change', (e) => { state.compare[e.target.value] = e.target.checked; saveSoon(); if (e.target.value === 'usm1' && e.target.checked && state.wx.series) ensureUsm(state.wx.series); if (e.target.value === 'snn1' && e.target.checked && state.wx.series) ensureSnn(state.wx.series); });
+    $('#model-snn-shade').checked = !!state.snnShade;
+    $('#model-snn-shade').addEventListener('change', (e) => { state.snnShade = e.target.checked; saveSoon(); state.yieldRes = null; simulateNow(); if (state.run && state.run.keys.includes('snn1')) runPeriod(true); });
+    renderSnnCard();
     $('#model-all').addEventListener('click', () => { ['rwghi', 'hdkr', 'karamov', 'kasten', 'balint', 'usm1'].forEach(k => { state.compare[k] = true; }); $$('#model-compare input').forEach(i => { if (i.value !== 'seasonal') i.checked = true; }); saveSoon(); runPeriod(); });
     buildParamGrid();
     $('#param-reset').addEventListener('click', () => { state.params = clone(PH.DEFAULT_PARAMS); state.thermalCa = 9600; buildParamGrid(); onParamChange(); });
@@ -2342,6 +2440,10 @@ void main() {
     if (keys.includes('usm1') && !(await ensureUsm(s, true))) {
       keys = keys.filter(k => k !== 'usm1'); if (!keys.length) keys = ['rwghi'];
       if (!quiet) toast('USM-1 inputs for the last 12 months could not be loaded, so the yield uses ' + modelShort(keys[0]) + '.', 'warn', 7000);
+    }
+    if (keys.includes('snn1') && (state.mode === 'customer' || !(await ensureSnn(s, true)))) {
+      keys = keys.filter(k => k !== 'snn1'); if (!keys.length) keys = ['rwghi'];
+      if (!quiet && state.mode !== 'customer') toast('SNN-1 could not run on this weather, so the yield uses ' + modelShort(keys[0]) + '.', 'warn', 7000);
     }
     const month = {}, total = {}, unshaded = {}, TsS = {}, TsU = {};
     keys.forEach(k => { month[k] = new Array(12).fill(0); total[k] = 0; unshaded[k] = 0; TsS[k] = {}; TsU[k] = {}; });
@@ -3236,6 +3338,7 @@ void main() {
     if (start) whenBooted(async () => { await goToSite(start.lat, start.lon, start.name); state.accountSiteId = null; state.accountDirty = false; if (state.view === 'design' && window.ArienPlanner) ArienPlanner.focusDesign(); });
     if (location.hash === '#admin') { const go = () => openDrawer('admin'); const iv = setInterval(() => { if ($('#boot').classList.contains('gone')) { clearInterval(iv); go(); } }, 400); }
     window.__arien = { state, setMode: setUiMode, toggleMode, simulateRange, customerSun, customerPlan, viewer: () => viewer, modelLabel, setTraces, hitterLabel, traceLayer: () => traceLayer, designChanged, rebuild: () => { geoms.clear(); rebuildAll(); }, runPeriod, simulateNow, traceSkyline, measuredAligned, enu2ecef, setView, forecastWeek, estimateYield, designSummary, flyToDesign, designBounds,
+      ensureSnn, snnSeries: (tilt, orient) => snnSeries(state.wx.series, tilt, orient), orientOf, snnReady: () => !!snnModel,
       quickShadingLoss, saveNamedSite, listSites, openNamedSite, searchPlaces, suggestedName,
       dropAll: () => dropItems([...state.arrays]),
       yieldDebug: async (o) => runYield(await yearWeather(), null, { quiet: true, ...o, arrays: o.full ? state.arrays.map(a => ({ ...a })) : coarseArrays() }),
