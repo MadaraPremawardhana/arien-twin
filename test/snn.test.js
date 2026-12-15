@@ -52,7 +52,8 @@ const F = S.FEATURES, NF = F.length;
   console.log('network on identical inputs: max |Δ| %s kW/kWp, hours over 1e-4: %d', rawErr.toExponential(2), rawBig);
   console.log('end to end (%d hours): max |Δ| %s kW/kWp, daily energy within %s%%', n, postErr.toExponential(1), (dayErr * 100).toFixed(4));
   ok(worst.zen < 1e-4 && worst.az < 1e-4, 'sun position within 0.0001° of pvlib SPA');
-  ok(featErr.every((e, i) => e < (['cos_zenith', 'sin_az', 'cos_az', 'cos_aoi'].includes(F[i]) ? 5e-4 : 2e-3)), 'features match pvlib');
+  // float32 rounding only: spiking neurons flip on differences far smaller than any physical meaning
+  ok(featErr.every(e => e < 1e-6), 'features match pvlib to float32 rounding');
   ok(rawErr < 1e-4, 'network matches ONNX Runtime on identical inputs');
   ok(postErr < 1e-3 && dayErr < 1e-3, 'end to end within 0.001 kW/kWp an hour and 0.1% a day');
   // speed: a year of hours for one array

@@ -112,7 +112,13 @@
    * Sun at time t (ms UTC), as pvlib.solarposition.get_solarposition (NREL SPA, 'nrel_numpy') with its defaults:
    * altitude 0, 1013.25 mbar, 12 °C, delta-T 67 s, refraction 0.5667°. Degrees; azimuth from north.
    */
-  function sunPosition(t, lat, lon) {
+  /**
+   * pvlib's NREL SPA (spa_python, ΔT 67 s). Defaults are pvlib.solarposition.get_solarposition's: sea level,
+   * 1013.25 mbar, 12 °C. Location.get_clearsky calls it again with the site's altitude and alt2pres(altitude),
+   * so the clear sky passes { elev, pressure } (refraction near the horizon depends on it).
+   */
+  function sunPosition(t, lat, lon, o = {}) {
+    const elev = o.elev || 0, pmb = o.pressure != null ? o.pressure : 1013.25, tC = o.temp != null ? o.temp : 12;
     const jd = t / 1000 / 86400 + 2440587.5, jde = jd + 67 / 86400;
     const jc = (jd - 2451545) / 36525, jce = (jde - 2451545) / 36525, jme = jce / 10;
     const R = (smc(SPA_R0, jme) + smc(SPA_R1, jme) * jme + smc(SPA_R2, jme) * jme ** 2 + smc(SPA_R3, jme) * jme ** 3 + smc(SPA_R4, jme) * jme ** 4) / 1e8;
@@ -138,12 +144,12 @@
     const alpha = mod(R2D * Math.atan2(Math.sin(lamd * D2R) * Math.cos(eps * D2R) - Math.tan(beta * D2R) * Math.sin(eps * D2R), Math.cos(lamd * D2R)), 360);
     const delta = R2D * Math.asin(Math.sin(beta * D2R) * Math.cos(eps * D2R) + Math.cos(beta * D2R) * Math.sin(eps * D2R) * Math.sin(lamd * D2R));
     const H = mod(v + lon - alpha, 360), xi = 8.794 / (3600 * R);
-    const u = Math.atan(0.99664719 * Math.tan(lat * D2R)), x = Math.cos(u), y = 0.99664719 * Math.sin(u); // altitude 0
+    const u = Math.atan(0.99664719 * Math.tan(lat * D2R)), x = Math.cos(u) + elev / 6378140 * Math.cos(lat * D2R), y = 0.99664719 * Math.sin(u) + elev / 6378140 * Math.sin(lat * D2R);
     const dAlpha = R2D * Math.atan2(-x * Math.sin(xi * D2R) * Math.sin(H * D2R), Math.cos(delta * D2R) - x * Math.sin(xi * D2R) * Math.cos(H * D2R));
     const deltaP = R2D * Math.atan2((Math.sin(delta * D2R) - y * Math.sin(xi * D2R)) * Math.cos(dAlpha * D2R), Math.cos(delta * D2R) - x * Math.sin(xi * D2R) * Math.cos(H * D2R));
     const Hp = H - dAlpha;
     const e0 = R2D * Math.asin(Math.sin(lat * D2R) * Math.sin(deltaP * D2R) + Math.cos(lat * D2R) * Math.cos(deltaP * D2R) * Math.cos(Hp * D2R));
-    const de = e0 >= -(0.26667 + 0.5667) ? (1013.25 / 1010) * (283 / 285) * 1.02 / (60 * Math.tan((e0 + 10.3 / (e0 + 5.11)) * D2R)) : 0;
+    const de = e0 >= -(0.26667 + 0.5667) ? (pmb / 1010) * (283 / (273 + tC)) * 1.02 / (60 * Math.tan((e0 + 10.3 / (e0 + 5.11)) * D2R)) : 0;
     const gamma = mod(R2D * Math.atan2(Math.sin(Hp * D2R), Math.cos(Hp * D2R) * Math.sin(lat * D2R) - Math.tan(deltaP * D2R) * Math.cos(lat * D2R)), 360);
     return { zenith: 90 - e0, apparentZenith: 90 - (e0 + de), azimuth: mod(gamma + 180, 360) };
   }
@@ -153,10 +159,12 @@
     return 1366.1 * (1.00011 + 0.034221 * Math.cos(B) + 0.00128 * Math.sin(B) + 0.000719 * Math.cos(2 * B) + 0.000077 * Math.sin(2 * B));
   }
   /** pvlib clearsky.ineichen via Location.get_clearsky (Kasten–Young air mass, pressure from altitude) */
+  /** pvlib atmosphere.alt2pres, Pa */
+  const alt2pres = (h) => 100 * Math.pow((44331.514 - h) / 11880.516, 1 / 0.1902632);
   function ineichen(appZen, tl, altitude, dniExtra) {
     if (!(appZen <= 90)) return { ghi: 0, dni: 0, dhi: 0 };
     const am = 1 / (Math.cos(appZen * D2R) + 0.50572 * Math.pow(6.07995 + (90 - appZen), -1.6364));
-    const pres = 100 * Math.pow((44331.514 - altitude) / 11880.516, 1 / 0.1902632);
+    const pres = alt2pres(altitude);
     const ama = am * pres / 101325, cz = Math.max(Math.cos(appZen * D2R), 0);
     const fh1 = Math.exp(-altitude / 8000), fh2 = Math.exp(-altitude / 1250);
     const cg1 = 5.09e-5 * altitude + 0.868, cg2 = 3.92e-5 * altitude + 0.0387;
@@ -192,7 +200,9 @@
     const c = here || cell(m, site.lat, site.lon), mid = t - HOUR / 2;
     const sp = sunPosition(mid, site.lat, site.lon), zen = sp.apparentZenith, az = sp.azimuth;
     const tl = linkeTurbidity(c.lts, mid), ea = extraRadiation(mid);
-    const cs = ineichen(zen, tl, c.altitude, ea);
+    // the clear sky uses its own sun position, as pvlib's Location.get_clearsky does
+    const csSun = sunPosition(mid, site.lat, site.lon, { elev: c.altitude, pressure: alt2pres(c.altitude) / 100 });
+    const cs = ineichen(csSun.apparentZenith, tl, c.altitude, ea);
     const ghi = Math.max(0, wx.ghi || 0);
     let dni, dhi;
     if (wx.dni == null || wx.dhi == null) ({ dni, dhi } = erbs(ghi, zen, mid));
