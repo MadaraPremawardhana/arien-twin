@@ -1,0 +1,183 @@
+{
+ "years": [
+  2023,
+  2024
+ ],
+ "n_systems": 250,
+ "wx_source": "historical-forecast",
+ "grid_deg": 0.25,
+ "orientation_check": {
+  "east_centroid_solar_hour": 11.562933191990785,
+  "west_centroid_solar_hour": 12.701100705327594,
+  "compass_convention_ok": true
+ },
+ "weather_cells": {
+  "total": 98,
+  "fetched": {
+   "2023": 98,
+   "2024": 98
+  }
+ },
+ "dataset": "openclimatefix/uk_pv (CC BY 4.0, Sheffield Solar)",
+ "samples": {
+  "train": 57751,
+  "val": 8290,
+  "test": 17150
+ },
+ "models": {
+  "physics_proxy": {
+   "PR": 0.8209434747695923,
+   "test": {
+    "hours": 210107,
+    "MAE": 0.0743519589304924,
+    "RMSE": 0.11742056906223297,
+    "MBE": -0.01211508922278881,
+    "daily_energy_MAPE": 0.40871647000312805,
+    "daily_energy_bias": -0.07409337162971497,
+    "RMSE_DJF": 0.0818566381931305,
+    "RMSE_MAM": 0.12775571644306183,
+    "RMSE_JJA": 0.13136476278305054,
+    "RMSE_SON": 0.10324928909540176
+   },
+   "test_site_same_year": {
+    "hours": 208545,
+    "MAE": 0.07713750004768372,
+    "RMSE": 0.11971920728683472,
+    "MBE": -0.013982814736664295,
+    "daily_energy_MAPE": 0.3630256950855255,
+    "daily_energy_bias": -0.07946611195802689
+   }
+  },
+  "snn": {
+   "train_s": 155.9,
+   "epochs": 10,
+   "params": 10050,
+   "test": {
+    "hours": 210107,
+    "MAE": 0.06713124364614487,
+    "RMSE": 0.10104961693286896,
+    "MBE": 0.010502987541258335,
+    "daily_energy_MAPE": 0.45496320724487305,
+    "daily_energy_bias": 0.06047607958316803,
+    "RMSE_DJF": 0.0716051310300827,
+    "RMSE_MAM": 0.10701800882816315,
+    "RMSE_JJA": 0.11285386979579926,
+    "RMSE_SON": 0.09313064813613892
+   },
+   "test_site_same_year": {
+    "hours": 208545,
+    "MAE": 0.06716412305831909,
+    "RMSE": 0.1012556180357933,
+    "MBE": 0.006181120406836271,
+    "daily_energy_MAPE": 0.35722219944000244,
+    "daily_energy_bias": 0.032626207917928696
+   },
+   "cpu_ms_7day": 6.72,
+   "skill_vs_physics_RMSE": 0.13942150221301852
+  },
+  "gru": {
+   "train_s": 19.1,
+   "epochs": 8,
+   "params": 17345,
+   "test": {
+    "hours": 210107,
+    "MAE": 0.06402183324098587,
+    "RMSE": 0.09750059992074966,
+    "MBE": 0.009115862660109997,
+    "daily_energy_MAPE": 0.43338945508003235,
+    "daily_energy_bias": 0.05213085934519768,
+    "RMSE_DJF": 0.06989715993404388,
+    "RMSE_MAM": 0.1035909429192543,
+    "RMSE_JJA": 0.10862987488508224,
+    "RMSE_SON": 0.08934979140758514
+   },
+   "test_site_same_year": {
+    "hours": 208545,
+    "MAE": 0.06456270813941956,
+    "RMSE": 0.09866771101951599,
+    "MBE": 0.004713810980319977,
+    "daily_energy_MAPE": 0.3524474799633026,
+    "daily_energy_bias": 0.024358835071325302
+   },
+   "cpu_ms_7day": 0.49,
+   "skill_vs_physics_RMSE": 0.16964633454404154
+  },
+  "mlp": {
+   "train_s": 5.7,
+   "epochs": 9,
+   "params": 5825,
+   "test": {
+    "hours": 210107,
+    "MAE": 0.06691061705350876,
+    "RMSE": 0.10092523694038391,
+    "MBE": 0.00579808047041297,
+    "daily_energy_MAPE": 0.5052347183227539,
+    "daily_energy_bias": 0.03198409453034401,
+    "RMSE_DJF": 0.07123592495918274,
+    "RMSE_MAM": 0.1074138954281807,
+    "RMSE_JJA": 0.11223209649324417,
+    "RMSE_SON": 0.09325430542230606
+   },
+   "test_site_same_year": {
+    "hours": 208545,
+    "MAE": 0.06698227673768997,
+    "RMSE": 0.1016656905412674,
+    "MBE": -0.0005429403972811997,
+    "daily_energy_MAPE": 0.3772623538970947,
+    "daily_energy_bias": -0.005314508453011513
+   },
+   "cpu_ms_7day": 0.09,
+   "skill_vs_physics_RMSE": 0.14048077141498538
+  }
+ },
+ "energy": {
+  "AC": 81337.2734375,
+  "MAC": 51840.0,
+  "rate_l1": 0.16709160804748535,
+  "rate_l2": 0.03914809226989746,
+  "energy_pJ_per_day_forecast": 311667.54609375,
+  "gru_MAC": 407040.0,
+  "gru_energy_pJ": 1872383.9999999998,
+  "snn_vs_gru_energy_ratio": 0.16645492916717405
+ },
+ "export": {
+  "onnx": "arien_snn1.onnx",
+  "opset": 17,
+  "max_abs_diff_vs_torch": 1.1920928955078125e-07,
+  "size_kB": 240.9,
+  "features": [
+   "cos_zenith",
+   "sin_az",
+   "cos_az",
+   "cos_aoi",
+   "cs_ghi",
+   "cs_poa",
+   "ghi",
+   "dni",
+   "dhi",
+   "poa_wx",
+   "kt",
+   "cc_low",
+   "cc_mid",
+   "cc_high",
+   "temp",
+   "rh",
+   "wind",
+   "precip",
+   "tilt",
+   "sin_orient",
+   "cos_orient",
+   "lat",
+   "sin_doy",
+   "cos_doy"
+  ],
+  "seq_len": 24,
+  "n_sub": 4,
+  "model": "ARIEN SNN-1",
+  "trained_years": [
+   2023
+  ],
+  "test_RMSE_kW_per_kWp": 0.10104961693286896
+ },
+ "elapsed_s": 723.8
+}
