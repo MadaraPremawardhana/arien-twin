@@ -1,0 +1,6 @@
+sun vs pvlib SPA: apparent zenith ≤ 5.0e-7°, azimuth ≤ 5.0e-7°
+features, worst abs diff: cos_zenith 6.0e-8, sin_az 6.0e-8, cos_az 6.0e-8, cos_aoi 6.0e-8, cs_ghi 6.0e-8, cs_poa 8.9e-8, ghi 0.0e+0, dni 4.8e-8, dhi 6.0e-8, poa_wx 6.0e-8, kt 6.0e-8, cc_low 0.0e+0, cc_mid 0.0e+0, cc_high 0.0e+0, temp 0.0e+0, rh 0.0e+0, wind 0.0e+0, precip 6.0e-8, tilt 6.0e-8, sin_orient 6.0e-8, cos_orient 6.0e-8, lat 0.0e+0, sin_doy 6.0e-8, cos_doy 6.0e-8
+network on identical inputs: max |Δ| 8.94e-8 kW/kWp, hours over 1e-4: 0
+end to end (382 hours): max |Δ| 8.9e-8 kW/kWp, daily energy within 0.0000%
+a year of hours (365 days) for one array: 421 ms
+snn: 14 passed, 0 failed

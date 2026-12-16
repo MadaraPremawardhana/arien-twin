@@ -1,0 +1,46 @@
+metadata: 30757 systems; 625 candidates spanning [2023, 2024]
+generation rows: 20,221,254
+coverage >= 60% in every year: 598 of 625; keeping 250
+weather: 98 cells of 0.25 deg, about 5,110 weighted calls; systems 250
+hourly rows: 4,103,788
+orientation check: {'east_centroid_solar_hour': 11.562933191990785, 'west_centroid_solar_hour': 12.701100705327594, 'compass_convention_ok': True}
+weather cells: 98 (historical-forecast)
+2023: {'systems': 250, 'days_total': 91250, 'days_kept': 83030, 'days_dead': 5535}
+  weather: 10/10 points (historical-forecast 2024-01-01..2024-12-31)
+  weather: 8/8 points (historical-forecast 2024-01-01..2024-12-31)
+2024: {'systems': 250, 'days_total': 91500, 'days_kept': 83965, 'days_dead': 5077}
+samples (system-days): train 57751, val 8290, test 17150
+physics proxy: {"hours": 210107, "MAE": 0.0743519589304924, "RMSE": 0.11742056906223297, "MBE": -0.01211508922278881, "daily_energy_MAPE": 0.40871647000312805, "daily_energy_bias": -0.07409337162971497, "RMSE_DJF": 0.0818566381931305, "RMSE_MAM": 0.12775571644306183, "RMSE_JJA": 0.13136476278305054, "RMSE_SON": 0.10324928909540176}
+[snn] epoch  1  train 0.00741  val RMSE 0.1026  MAE 0.0702  (15s)
+[snn] epoch  2  train 0.00552  val RMSE 0.1009  MAE 0.0689  (30s)
+[snn] epoch  3  train 0.00537  val RMSE 0.1006  MAE 0.0685  (45s)
+[snn] epoch  4  train 0.00528  val RMSE 0.0996  MAE 0.0668  (60s)
+[snn] epoch  5  train 0.00518  val RMSE 0.1001  MAE 0.0670  (76s)
+[snn] epoch  6  train 0.00513  val RMSE 0.0994  MAE 0.0671  (92s)
+[snn] epoch  7  train 0.00508  val RMSE 0.1011  MAE 0.0676  (108s)
+[snn] epoch  8  train 0.00505  val RMSE 0.0999  MAE 0.0673  (124s)
+[snn] epoch  9  train 0.00501  val RMSE 0.1001  MAE 0.0668  (140s)
+[snn] epoch 10  train 0.00500  val RMSE 0.1016  MAE 0.0670  (156s)
+snn test: {"hours": 210107, "MAE": 0.06713124364614487, "RMSE": 0.10104961693286896, "MBE": 0.010502987541258335, "daily_energy_MAPE": 0.45496320724487305, "daily_energy_bias": 0.06047607958316803, "RMSE_DJF": 0.0716051310300827, "RMSE_MAM": 0.10701800882816315, "RMSE_JJA": 0.11285386979579926, "RMSE_SON": 0.09313064813613892}
+[gru] epoch  1  train 0.00700  val RMSE 0.0977  MAE 0.0657  (2s)
+[gru] epoch  2  train 0.00514  val RMSE 0.0963  MAE 0.0651  (5s)
+[gru] epoch  3  train 0.00502  val RMSE 0.0962  MAE 0.0651  (7s)
+[gru] epoch  4  train 0.00497  val RMSE 0.0954  MAE 0.0639  (10s)
+[gru] epoch  5  train 0.00489  val RMSE 0.0976  MAE 0.0653  (12s)
+[gru] epoch  6  train 0.00481  val RMSE 0.0975  MAE 0.0642  (14s)
+[gru] epoch  7  train 0.00474  val RMSE 0.0965  MAE 0.0642  (17s)
+[gru] epoch  8  train 0.00469  val RMSE 0.0978  MAE 0.0646  (19s)
+gru test: {"hours": 210107, "MAE": 0.06402183324098587, "RMSE": 0.09750059992074966, "MBE": 0.009115862660109997, "daily_energy_MAPE": 0.43338945508003235, "daily_energy_bias": 0.05213085934519768, "RMSE_DJF": 0.06989715993404388, "RMSE_MAM": 0.1035909429192543, "RMSE_JJA": 0.10862987488508224, "RMSE_SON": 0.08934979140758514}
+[mlp] epoch  1  train 0.00705  val RMSE 0.1006  MAE 0.0687  (1s)
+[mlp] epoch  2  train 0.00546  val RMSE 0.0992  MAE 0.0680  (1s)
+[mlp] epoch  3  train 0.00539  val RMSE 0.0991  MAE 0.0665  (2s)
+[mlp] epoch  4  train 0.00532  val RMSE 0.0988  MAE 0.0667  (2s)
+[mlp] epoch  5  train 0.00528  val RMSE 0.0986  MAE 0.0663  (3s)
+[mlp] epoch  6  train 0.00524  val RMSE 0.0991  MAE 0.0667  (4s)
+[mlp] epoch  7  train 0.00521  val RMSE 0.1028  MAE 0.0699  (4s)
+[mlp] epoch  8  train 0.00520  val RMSE 0.1000  MAE 0.0680  (5s)
+[mlp] epoch  9  train 0.00517  val RMSE 0.0993  MAE 0.0670  (6s)
+mlp test: {"hours": 210107, "MAE": 0.06691061705350876, "RMSE": 0.10092523694038391, "MBE": 0.00579808047041297, "daily_energy_MAPE": 0.5052347183227539, "daily_energy_bias": 0.03198409453034401, "RMSE_DJF": 0.07123592495918274, "RMSE_MAM": 0.1074138954281807, "RMSE_JJA": 0.11223209649324417, "RMSE_SON": 0.09325430542230606}
+energy: {"AC": 81337.2734375, "MAC": 51840.0, "rate_l1": 0.16709160804748535, "rate_l2": 0.03914809226989746, "energy_pJ_per_day_forecast": 311667.54609375, "gru_MAC": 407040.0, "gru_energy_pJ": 1872383.9999999998, "snn_vs_gru_energy_ratio": 0.16645492916717405}
+export: {"onnx": "arien_snn1.onnx", "opset": 17, "max_abs_diff_vs_torch": 1.1920928955078125e-07, "size_kB": 240.9, "features": ["cos_zenith", "sin_az", "cos_az", "cos_aoi", "cs_ghi", "cs_poa", "ghi", "dni", "dhi", "poa_wx", "kt", "cc_low", "cc_mid", "cc_high", "temp", "rh", "wind", "precip", "tilt", "sin_orient", "cos_orient", "lat", "sin_doy", "cos_doy"], "seq_len": 24, "n_sub": 4, "model": "ARIEN SNN-1", "trained_years": [2023], "test_RMSE_kW_per_kWp": 0.10104961693286896}
+done in 723.8 s -> run/report.json

@@ -1036,6 +1036,7 @@
     el.innerHTML = `${f.synthetic ? '<p class="snn-warn"><b>Stand-in weights.</b> This SNN-1 was trained on the package’s synthetic test data, so its output and the figures below say nothing about real accuracy. Build the model file from the real <code>uk_pv</code> run to replace it (see README, “SNN-1”).</p>' : ''}
       <p><b>${escapeHtml(f.model || 'SNN-1')}</b> · ${f.net.hidden}+${f.net.hidden} spiking neurons, ${f.n_sub} sub-steps an hour · trained on ${t.n_systems ?? '?'} systems (${(t.years || []).join(', ')}), weather: ${escapeHtml(t.weather || '?')}</p>
       <p>Test (unseen systems, unseen year): RMSE ${snn.RMSE != null ? snn.RMSE.toFixed(3) : '—'} kW/kWp, daily energy error ${pct(snn.daily_energy_MAPE)}${others.length ? ' · ' + others.map(([k, v]) => `${k.toUpperCase()} ${v.RMSE != null ? v.RMSE.toFixed(3) : '—'}`).join(', ') : ''}</p>
+      ${!f.synthetic && /historical-forecast|forecast|archive/.test(t.weather || '') ? '<p class="snn-warn"><b>Pilot.</b> Trained with weather from Open-Meteo’s free API, which is for non-commercial use: fine for testing, not for a product model.</p>' : ''}
       <p class="hint">Runs in this page from the trained ONNX file’s weights, matching ONNX Runtime and pvlib to 1e-7 (test/snn.test.js). Covers Great Britain and Northern Ireland. Power comes from the network, not from irradiance; the plane-of-array value shown is HDKR’s.</p>`;
   }
 

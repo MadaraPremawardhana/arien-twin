@@ -39,7 +39,12 @@ with sync_playwright() as p:
     lab = page.evaluate('() => { const i = document.querySelector("#model-live input[value=snn1]"); return i ? i.closest("label").innerText : ""; }')
     check('Models panel lists SNN-1 as experimental and learned', 'SNN' in lab and 'learned' in lab and 'EXPERIMENTAL' in lab.upper(), lab)
     card = page.inner_text('#model-snn-card')
-    check('model card shows training details and labels stand-in weights', 'Stand-in weights' in card and 'trained on 24 systems' in card and 'RMSE' in card, card[:200])
+    _m = json.loads((ROOT / 'src' / 'snn-model.json').read_text())
+    _n = (_m.get('trained') or {}).get('n_systems')
+    if _m.get('synthetic'):
+        check('model card shows training details and labels stand-in weights', 'Stand-in weights' in card and f'trained on {_n} systems' in card and 'RMSE' in card, card[:200])
+    else:
+        check('model card shows the real training run, with no stand-in label', 'Stand-in weights' not in card and f'trained on {_n} systems' in card and 'RMSE' in card, card[:200])
     page.check('#model-live input[value="snn1"]')
     page.wait_for_function('() => __arien.state.run && __arien.state.run.keys.includes("snn1")', timeout=180000)
     time.sleep(0.5)

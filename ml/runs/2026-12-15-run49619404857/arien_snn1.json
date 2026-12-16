@@ -1,0 +1,39 @@
+{
+ "onnx": "arien_snn1.onnx",
+ "opset": 17,
+ "max_abs_diff_vs_torch": 1.1920928955078125e-07,
+ "size_kB": 240.9,
+ "features": [
+  "cos_zenith",
+  "sin_az",
+  "cos_az",
+  "cos_aoi",
+  "cs_ghi",
+  "cs_poa",
+  "ghi",
+  "dni",
+  "dhi",
+  "poa_wx",
+  "kt",
+  "cc_low",
+  "cc_mid",
+  "cc_high",
+  "temp",
+  "rh",
+  "wind",
+  "precip",
+  "tilt",
+  "sin_orient",
+  "cos_orient",
+  "lat",
+  "sin_doy",
+  "cos_doy"
+ ],
+ "seq_len": 24,
+ "n_sub": 4,
+ "model": "ARIEN SNN-1",
+ "trained_years": [
+  2023
+ ],
+ "test_RMSE_kW_per_kWp": 0.10104961693286896
+}
