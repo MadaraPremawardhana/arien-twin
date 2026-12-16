@@ -43,6 +43,21 @@ LABELS = {
 }
 
 
+def _tidy_notes(notes: list[str]) -> list[str]:
+    """One line per kind of missing input (pressure varies with each system's elevation)."""
+    import re
+    out, pres = [], []
+    for n in notes:
+        m = re.match(r"USM-1: pressure from elevation \((\d+) hPa\)", n)
+        if m:
+            pres.append(int(m.group(1)))
+        elif n not in out:
+            out.append(n)
+    if pres:
+        out.append(f"USM-1: pressure from elevation ({min(pres)}–{max(pres)} hPa)")
+    return sorted(out)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True)
@@ -139,10 +154,10 @@ def main(argv=None):
     result = {
         "what": "Hourly AC output per kWp against measured uk_pv generation: unseen systems in an unseen year",
         "dataset": report.get("dataset"), "run": run.name, "years": {"train": years[0], "test": y1},
-        "n_test_systems": len(test), "samples": n, "hours": models[tmeta["keys"][0]]["test"]["hours"],
+        "n_test_systems": len(test), "samples": n, "run_samples": n_expected, "hours": models[tmeta["keys"][0]]["test"]["hours"],
         "weather": f"Open-Meteo {source} (cell {config.WX_GRID_DEG}°), total cloud cover fetched for the twin's models",
         "twin_setup": {"module": tmeta["module"], "losses": a.losses, "shading": "none (uk_pv systems carry their own)",
-                       "thermal": "Bálint ODE, Ca 9600 J/m²K", "notes": tmeta["notes"],
+                       "thermal": "Bálint ODE, Ca 9600 J/m²K", "notes": _tidy_notes(tmeta["notes"]),
                        "usm_hours": tmeta["usmHours"], "usm_missing_hours": tmeta["usmMissing"]},
         "order": [k for k in ("snn", "gru", "mlp", "physics_proxy", "rwghi", "hdkr", "karamov", "kasten", "balint", "usm1", "seasonal", "snn1") if k in models],
         "models": models, "built": time.strftime("%Y-%m-%d", time.gmtime()), "seconds": round(time.time() - t0, 1),

@@ -18,15 +18,7 @@
   "notes": [
    "USM-1: aerosol 0.1 (no CAMS data)",
    "USM-1: no snow depth",
-   "USM-1: pressure from elevation (1000 hPa)",
-   "USM-1: pressure from elevation (1003 hPa)",
-   "USM-1: pressure from elevation (1007 hPa)",
-   "USM-1: pressure from elevation (1010 hPa)",
-   "USM-1: pressure from elevation (1013 hPa)",
-   "USM-1: pressure from elevation (977 hPa)",
-   "USM-1: pressure from elevation (984 hPa)",
-   "USM-1: pressure from elevation (994 hPa)",
-   "USM-1: pressure from elevation (997 hPa)"
+   "USM-1: pressure from elevation (977\u20131013 hPa)"
   ],
   "usm_hours": 219584,
   "usm_missing_hours": 0
@@ -274,5 +266,6 @@
   }
  },
  "built": "2026-12-16",
- "seconds": 2355.8
+ "seconds": 2355.8,
+ "run_samples": 17150
 }

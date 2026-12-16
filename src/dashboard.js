@@ -242,7 +242,7 @@
     const phys = b.models.physics_proxy && b.models.physics_proxy.test.RMSE;
     const cell = (r, [c, , d]) => { const v = r.test[c]; const isBest = v != null && (c === 'MBE' ? Math.abs(v) === best[c] : v === best[c]);
       return `<td class="nr ${isBest ? 'best' : ''}">${v == null || !isFinite(v) ? '—' : d === 'pct' ? pct(v, 1) : (c === 'MBE' && v > 0 ? '+' : '') + num(v, d)}</td>`; };
-    const table = `<div class="table-wrap"><table class="db-table db-bench-table"><thead><tr><th>Model</th><th>Type</th>${cols.map(c => `<th class="nr">${c[1]}</th>`).join('')}<th class="nr">vs physics proxy</th></tr></thead><tbody>
+    const table = `<div class="table-wrap"><table class="db-table db-bench-table"><thead><tr><th>Model</th><th>Type</th>${cols.map(c => `<th class="nr">${c[1]}</th>`).join('')}<th class="nr">RMSE vs physics proxy</th></tr></thead><tbody>
       ${rows.map(r => `<tr data-model="${esc(r.k)}"><td><span class="swatch" style="background:${mColor(r.k)}"></span>${esc(r.label)}${r.k === 'snn1' ? ' <span class="db-tag">check</span>' : ''}</td><td>${r.kind === 'learned' ? 'Learned' : 'Numerical'}</td>
         ${cols.map(c => cell(r, c)).join('')}<td class="nr">${phys && r.k !== 'physics_proxy' ? (r.test.RMSE < phys ? '−' : '+') + pct(Math.abs(1 - r.test.RMSE / phys), 0) : '—'}</td></tr>`).join('')}
       </tbody></table></div>`;
@@ -255,6 +255,7 @@
       'Daily energy error is the mean, over fully measured days, of |model − measured| ÷ measured for each day’s energy, so dull winter days weigh as much as bright ones.',
       b.models.physics_proxy ? `The physics proxy’s performance ratio${b.models.physics_proxy.PR ? ` (${num(b.models.physics_proxy.PR, 2)})` : ''} was fitted to the training systems; the twin’s models use fixed assumptions, so part of their error is calibration.` : '',
       b.models.snn1 ? '“SNN-1 (twin’s copy)” is the JavaScript network the twin runs, scored here as a check that it matches the package.' : '',
+      b.run_samples && b.samples && b.run_samples !== b.samples ? `The twin’s models are scored on the test set rebuilt with freshly fetched weather: ${num(b.samples)} system-days against the training run’s ${num(b.run_samples)} (the dead-day filter depends on the weather). The learned models’ scores are the training run’s.` : '',
       'Data: Sheffield Solar uk_pv via Open Climate Fix (CC BY 4.0). Weather: Open-Meteo free API (pilot, non-commercial).'
     ].filter(Boolean);
     return `<p class="hint">${what}</p>
