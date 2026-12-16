@@ -52,56 +52,72 @@ def log(*a):
     print(*a, flush=True)
 
 
-def fetch_json(client, kind, cell, year, pause, api_key=None):
+def fetch_json(client, kind, cell, year, pause, api_key=None, attempts=3):
+    """One cell-year, requested as two half-years (year-long 14-variable answers timed out on the free API) and
+    joined. Raises DailyLimit, or RuntimeError after `attempts` failures of a half."""
     lat, lon = cell
-    params = {"latitude": f"{lat:.3f}", "longitude": f"{lon:.3f}", "timezone": "GMT", "timeformat": "unixtime",
-              "start_date": f"{year}-01-01", "end_date": f"{year}-12-31"}
-    if kind == "wx":
-        params.update(hourly=",".join(TWIN_VARS), wind_speed_unit="ms")
-    else:
-        params.update(hourly="aerosol_optical_depth")
-    url = HOSTS[kind]
-    if api_key:
-        params["apikey"] = api_key; url = url.replace("https://", "https://customer-")
-    for attempt in range(6):
-        try:
-            r = client.get(url, params=params)
-        except httpx.HTTPError as e:
-            log(f"  {kind} {cell} {year}: {e}; retry"); time.sleep(30 * (attempt + 1)); continue
-        if r.status_code == 200:
-            time.sleep(pause)
-            return r.json()
-        if r.status_code == 429 and "daily" in r.text.lower():
-            raise DailyLimit(r.text[:200])
-        if r.status_code in (429, 500, 502, 503, 504):
-            log(f"  {kind} {cell} {year}: HTTP {r.status_code}; retry"); time.sleep(60 * (attempt + 1)); continue
-        raise RuntimeError(f"{kind} {cell} {year}: HTTP {r.status_code} {r.text[:200]}")
-    raise RuntimeError(f"{kind} {cell} {year}: no answer")
+    halves = [(f"{year}-01-01", f"{year}-06-30"), (f"{year}-07-01", f"{year}-12-31")]
+    joined = None
+    for start, end in halves:
+        params = {"latitude": f"{lat:.3f}", "longitude": f"{lon:.3f}", "timezone": "GMT", "timeformat": "unixtime",
+                  "start_date": start, "end_date": end}
+        if kind == "wx":
+            params.update(hourly=",".join(TWIN_VARS), wind_speed_unit="ms")
+        else:
+            params.update(hourly="aerosol_optical_depth")
+        url = HOSTS[kind]
+        if api_key:
+            params["apikey"] = api_key; url = url.replace("https://", "https://customer-")
+        j = None
+        for attempt in range(attempts):
+            try:
+                r = client.get(url, params=params)
+            except httpx.HTTPError as e:
+                log(f"  {kind} {cell} {start}: {str(e)[:80]}; retry"); time.sleep(15 * (attempt + 1)); continue
+            if r.status_code == 200:
+                j = r.json(); break
+            if r.status_code == 429 and "daily" in r.text.lower():
+                raise DailyLimit(r.text[:200])
+            if r.status_code in (429, 500, 502, 503, 504):
+                log(f"  {kind} {cell} {start}: HTTP {r.status_code}; retry"); time.sleep(45 * (attempt + 1)); continue
+            raise RuntimeError(f"{kind} {cell} {start}: HTTP {r.status_code} {r.text[:200]}")
+        if j is None:
+            raise RuntimeError(f"{kind} {cell} {start}: no answer after {attempts} tries")
+        if joined is None:
+            joined = j
+        else:
+            for k, v in j["hourly"].items():
+                joined["hourly"][k] = joined["hourly"][k] + v
+        time.sleep(pause)
+    return joined
 
 
-def twin_weather(cells_years, cache: Path, api_key=None, pause=None):
-    """Cached Open-Meteo JSON (twin variables) and CAMS aerosol per cell and year; stops at a daily limit."""
+def twin_weather(cells_years, cache: Path, api_key=None, pause=None, budget_min=100.0):
+    """Cached Open-Meteo JSON (twin variables) and CAMS aerosol per cell and year. Stops a kind at a daily limit,
+    skips a cell-year that keeps failing, and stops all fetching after budget_min minutes (the comparison then
+    uses what is cached; systems without weather are dropped for every model)."""
     cache.mkdir(parents=True, exist_ok=True)
-    got, stopped = {}, {"wx": False, "aod": False}
-    with httpx.Client(timeout=180) as client:
+    got, stopped, t0, skipped = {}, {"wx": False, "aod": False}, time.time(), []
+    with httpx.Client(timeout=httpx.Timeout(60.0, connect=20.0)) as client:
         for kind in ("wx", "aod"):
             for (cell, year) in cells_years:
                 f = cache / f"{kind}_{cell[0]:.3f}_{cell[1]:.3f}_{year}.json"
                 if f.exists():
                     got[(kind, cell, year)] = json.loads(f.read_text()); continue
-                if stopped[kind]:
+                if stopped[kind] or (time.time() - t0) / 60 > budget_min:
                     continue
-                # free API: pace by weighted calls (14 variables = 1.4 x 26 two-week blocks a year) at ~4,500 an hour
-                wait = 0.0 if api_key else (pause if pause is not None else (30.0 if kind == "wx" else 21.0))
+                # free API: pace by weighted calls (half-year of 14 variables = 1.4 x 13 two-week blocks) ~4,500 an hour
+                wait = 0.0 if api_key else (pause if pause is not None else (15.0 if kind == "wx" else 11.0))
                 try:
                     j = fetch_json(client, kind, cell, year, wait, api_key)
                 except DailyLimit as e:
                     log(f"  {kind}: daily limit reached ({e}); using what is cached"); stopped[kind] = True; continue
                 except RuntimeError as e:
-                    log(f"  {kind}: {e}"); continue
+                    log(f"  {kind}: skipped ({e})"); skipped.append(f"{kind} {cell} {year}"); continue
                 f.write_text(json.dumps(j)); got[(kind, cell, year)] = j
-    log(f"twin weather: {sum(1 for k in got if k[0] == 'wx')} of {len(cells_years)} cell-years; "
-        f"aerosol {sum(1 for k in got if k[0] == 'aod')}")
+    n_wx = sum(1 for k in got if k[0] == "wx"); n_aod = sum(1 for k in got if k[0] == "aod")
+    log(f"twin weather: {n_wx} of {len(cells_years)} cell-years; aerosol {n_aod}; skipped {len(skipped)}; "
+        f"{(time.time() - t0) / 60:.0f} min")
     return got
 
 
@@ -188,6 +204,7 @@ def main(argv=None):
     ap.add_argument("--out", default=None)
     ap.add_argument("--api-key", default=None)
     ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--fetch-minutes", type=float, default=100.0)
     a = ap.parse_args(argv)
     import torch
     torch.set_num_threads(a.threads)
@@ -214,7 +231,7 @@ def main(argv=None):
     # the twin's weather and pathways
     cy = sorted({(weather.grid_key(r.lat, r.lon), y1) for r in test.itertuples()} |
                 {(weather.grid_key(r.lat, r.lon), y0) for r in val.itertuples()})
-    wxj = twin_weather(cy, Path(a.twin_wx_cache), a.api_key)
+    wxj = twin_weather(cy, Path(a.twin_wx_cache), a.api_key, budget_min=a.fetch_minutes)
     raw_te, raw_va = run_physics(test, y1, wxj, out), run_physics(val, y0, wxj, out)
     ph_te, ph_va = align(raw_te, te), align(raw_va, va)
     usm_notes = {}
@@ -244,7 +261,9 @@ def main(argv=None):
     for k, p in preds.items():
         mask &= np.isfinite(p)
     res = {k: score(p, te["Y"], te["M"], te["X"], te["date"], mask) for k, p in preds.items()}
-    report = {"run": run.name, "test": {"systems": int(test.ss_id.nunique()), "year": y1, "system_days": len(te["X"]),
+    scored_sys = sorted({int(s_) for s_, m_ in zip(te["ss_id"], mask.any(1)) if m_})
+    report = {"run": run.name, "test": {"systems": int(test.ss_id.nunique()), "systems_scored": len(scored_sys),
+                                        "year": y1, "system_days": len(te["X"]),
                                         "hours_scored": int(mask.sum())},
               "calibration": {"systems": int(val.ss_id.nunique()), "year": y0, "scales": scales,
                               "losses_as_delivered": LOSSES},
@@ -255,7 +274,7 @@ def main(argv=None):
     # markdown table
     order = ["snn", "gru", "mlp", "proxy"] + [k for k in PHYS] + [f"{k}_cal" for k in PHYS]
     best_phys = min(PHYS, key=lambda k: res[k]["RMSE"])
-    lines = [f"Test: {report['test']['systems']} unseen systems, {y1}; {report['test']['hours_scored']:,} daylight hours "
+    lines = [f"Test: {report['test']['systems_scored']} of {report['test']['systems']} unseen systems (those with the twin's weather), {y1}; {report['test']['hours_scored']:,} daylight hours "
              f"scored by every model. Physics as delivered = DC x {1 - LOSSES:.2f}; '(cal)' = one factor fitted on "
              f"{report['calibration']['systems']} validation systems in {y0}.", "",
              "| Model | RMSE | MAE | Bias | Winter | Spring | Summer | Autumn | Clear | Partly | Overcast | Daily WAPE | Daily MAPE | Daily bias |",
