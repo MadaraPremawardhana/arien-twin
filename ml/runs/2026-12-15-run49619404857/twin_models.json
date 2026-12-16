@@ -1,0 +1,278 @@
+{
+ "what": "Hourly AC output per kWp against measured uk_pv generation: unseen systems in an unseen year",
+ "dataset": "openclimatefix/uk_pv (CC BY 4.0, Sheffield Solar)",
+ "run": "2026-12-15-run49619404857",
+ "years": {
+  "train": 2023,
+  "test": 2024
+ },
+ "n_test_systems": 50,
+ "samples": 17152,
+ "hours": 210122,
+ "weather": "Open-Meteo historical-forecast (cell 0.25\u00b0), total cloud cover fetched for the twin's models",
+ "twin_setup": {
+  "module": "longi-himo6-430",
+  "losses": 0.14,
+  "shading": "none (uk_pv systems carry their own)",
+  "thermal": "B\u00e1lint ODE, Ca 9600 J/m\u00b2K",
+  "notes": [
+   "USM-1: aerosol 0.1 (no CAMS data)",
+   "USM-1: no snow depth",
+   "USM-1: pressure from elevation (1000 hPa)",
+   "USM-1: pressure from elevation (1003 hPa)",
+   "USM-1: pressure from elevation (1007 hPa)",
+   "USM-1: pressure from elevation (1010 hPa)",
+   "USM-1: pressure from elevation (1013 hPa)",
+   "USM-1: pressure from elevation (977 hPa)",
+   "USM-1: pressure from elevation (984 hPa)",
+   "USM-1: pressure from elevation (994 hPa)",
+   "USM-1: pressure from elevation (997 hPa)"
+  ],
+  "usm_hours": 219584,
+  "usm_missing_hours": 0
+ },
+ "order": [
+  "snn",
+  "gru",
+  "mlp",
+  "physics_proxy",
+  "rwghi",
+  "hdkr",
+  "karamov",
+  "kasten",
+  "balint",
+  "usm1",
+  "seasonal",
+  "snn1"
+ ],
+ "models": {
+  "rwghi": {
+   "test": {
+    "hours": 210122,
+    "MAE": 0.07579164206981659,
+    "RMSE": 0.12011577934026718,
+    "MBE": -0.0038116970099508762,
+    "daily_energy_MAPE": 0.4218343198299408,
+    "daily_energy_bias": -0.024567143991589546,
+    "RMSE_DJF": 0.08490468561649323,
+    "RMSE_MAM": 0.12974543869495392,
+    "RMSE_JJA": 0.13443239033222198,
+    "RMSE_SON": 0.1063481941819191
+   },
+   "label": "RW-GHI",
+   "kind": "numerical",
+   "about": "Weather service GHI, isotropic sky",
+   "skill_vs_physics_proxy_RMSE": -0.022953476546394125
+  },
+  "hdkr": {
+   "test": {
+    "hours": 210122,
+    "MAE": 0.0778236836194992,
+    "RMSE": 0.12414705008268356,
+    "MBE": 0.0006139295874163508,
+    "daily_energy_MAPE": 0.44640934467315674,
+    "daily_energy_bias": 0.00181386002805084,
+    "RMSE_DJF": 0.09270524978637695,
+    "RMSE_MAM": 0.13272498548030853,
+    "RMSE_JJA": 0.13724322617053986,
+    "RMSE_SON": 0.11219190061092377
+   },
+   "label": "HDKR",
+   "kind": "numerical",
+   "about": "Weather service GHI and DHI, anisotropic sky (Hay\u2013Davies\u2013Klucher\u2013Reindl)",
+   "skill_vs_physics_proxy_RMSE": -0.05728537235146214
+  },
+  "karamov": {
+   "test": {
+    "hours": 210122,
+    "MAE": 0.07508518546819687,
+    "RMSE": 0.11802271753549576,
+    "MBE": -0.008428254164755344,
+    "daily_energy_MAPE": 0.47194620966911316,
+    "daily_energy_bias": -0.05312126502394676,
+    "RMSE_DJF": 0.0824880301952362,
+    "RMSE_MAM": 0.1288827657699585,
+    "RMSE_JJA": 0.13087208569049835,
+    "RMSE_SON": 0.10509733110666275
+   },
+   "label": "Karamov",
+   "kind": "numerical",
+   "about": "Clear sky reduced by total cloud (Karamov\u2013Naumov)",
+   "skill_vs_physics_proxy_RMSE": -0.0051281345174170045
+  },
+  "kasten": {
+   "test": {
+    "hours": 210122,
+    "MAE": 0.0733678936958313,
+    "RMSE": 0.11512723565101624,
+    "MBE": -0.009610626846551895,
+    "daily_energy_MAPE": 0.4809625446796417,
+    "daily_energy_bias": -0.0602763332426548,
+    "RMSE_DJF": 0.0774884894490242,
+    "RMSE_MAM": 0.12575377523899078,
+    "RMSE_JJA": 0.1287991851568222,
+    "RMSE_SON": 0.10208442807197571
+   },
+   "label": "Kasten",
+   "kind": "numerical",
+   "about": "Kasten\u2013Czeplak clear sky and cloud",
+   "skill_vs_physics_proxy_RMSE": 0.019530934226704932
+  },
+  "balint": {
+   "test": {
+    "hours": 210122,
+    "MAE": 0.11429591476917267,
+    "RMSE": 0.17164690792560577,
+    "MBE": 0.07854286581277847,
+    "daily_energy_MAPE": 1.0082544088363647,
+    "daily_energy_bias": 0.4649464190006256,
+    "RMSE_DJF": 0.13738428056240082,
+    "RMSE_MAM": 0.16709959506988525,
+    "RMSE_JJA": 0.1876796931028366,
+    "RMSE_SON": 0.17595085501670837
+   },
+   "label": "B\u00e1lint",
+   "kind": "numerical",
+   "about": "B\u00e1lint cloud-to-irradiance fit",
+   "skill_vs_physics_proxy_RMSE": -0.4618129455209232
+  },
+  "usm1": {
+   "test": {
+    "hours": 210122,
+    "MAE": 0.08705132454633713,
+    "RMSE": 0.12930072844028473,
+    "MBE": 0.05243686959147453,
+    "daily_energy_MAPE": 0.8365065455436707,
+    "daily_energy_bias": 0.3101206123828888,
+    "RMSE_DJF": 0.09359927475452423,
+    "RMSE_MAM": 0.13227006793022156,
+    "RMSE_JJA": 0.14324435591697693,
+    "RMSE_SON": 0.126821368932724
+   },
+   "label": "USM-1",
+   "kind": "numerical",
+   "about": "Unified Sky Model: cloud layers, rain, snow, aerosol (experimental)",
+   "skill_vs_physics_proxy_RMSE": -0.10117613526259839
+  },
+  "seasonal": {
+   "test": {
+    "hours": 210122,
+    "MAE": 0.076219342648983,
+    "RMSE": 0.12053106725215912,
+    "MBE": -0.002361604943871498,
+    "daily_energy_MAPE": 0.46203792095184326,
+    "daily_energy_bias": -0.016813386231660843,
+    "RMSE_DJF": 0.0824880301952362,
+    "RMSE_MAM": 0.13272498548030853,
+    "RMSE_JJA": 0.13443239033222198,
+    "RMSE_SON": 0.10509733110666275
+   },
+   "label": "Seasonal",
+   "kind": "numerical",
+   "about": "The twin's seasonal rule (RW-GHI in summer, HDKR in spring, Karamov otherwise)",
+   "skill_vs_physics_proxy_RMSE": -0.02649023262932393
+  },
+  "snn1": {
+   "test": {
+    "hours": 210122,
+    "MAE": 0.06705860793590546,
+    "RMSE": 0.10096589475870132,
+    "MBE": 0.010055354796350002,
+    "daily_energy_MAPE": 0.45267826318740845,
+    "daily_energy_bias": 0.05776507407426834,
+    "RMSE_DJF": 0.07128073275089264,
+    "RMSE_MAM": 0.10692725330591202,
+    "RMSE_JJA": 0.11284080147743225,
+    "RMSE_SON": 0.0930749922990799
+   },
+   "label": "SNN-1 (twin's copy)",
+   "kind": "learned",
+   "about": "The twin's JavaScript SNN-1, as a check that it scores the same as the package",
+   "skill_vs_physics_proxy_RMSE": 0.14013451335609406
+  },
+  "snn": {
+   "test": {
+    "hours": 210107,
+    "MAE": 0.06713124364614487,
+    "RMSE": 0.10104961693286896,
+    "MBE": 0.010502987541258335,
+    "daily_energy_MAPE": 0.45496320724487305,
+    "daily_energy_bias": 0.06047607958316803,
+    "RMSE_DJF": 0.0716051310300827,
+    "RMSE_MAM": 0.10701800882816315,
+    "RMSE_JJA": 0.11285386979579926,
+    "RMSE_SON": 0.09313064813613892
+   },
+   "params": 10050,
+   "train_s": 155.9,
+   "cpu_ms_7day": 6.72,
+   "label": "SNN-1",
+   "kind": "learned",
+   "about": "Spiking neural network (ARIEN Machine Learning)",
+   "skill_vs_physics_proxy_RMSE": 0.13942150221301852
+  },
+  "gru": {
+   "test": {
+    "hours": 210107,
+    "MAE": 0.06402183324098587,
+    "RMSE": 0.09750059992074966,
+    "MBE": 0.009115862660109997,
+    "daily_energy_MAPE": 0.43338945508003235,
+    "daily_energy_bias": 0.05213085934519768,
+    "RMSE_DJF": 0.06989715993404388,
+    "RMSE_MAM": 0.1035909429192543,
+    "RMSE_JJA": 0.10862987488508224,
+    "RMSE_SON": 0.08934979140758514
+   },
+   "params": 17345,
+   "train_s": 19.1,
+   "cpu_ms_7day": 0.49,
+   "label": "GRU",
+   "kind": "learned",
+   "about": "Gated recurrent network baseline",
+   "skill_vs_physics_proxy_RMSE": 0.16964633454404154
+  },
+  "mlp": {
+   "test": {
+    "hours": 210107,
+    "MAE": 0.06691061705350876,
+    "RMSE": 0.10092523694038391,
+    "MBE": 0.00579808047041297,
+    "daily_energy_MAPE": 0.5052347183227539,
+    "daily_energy_bias": 0.03198409453034401,
+    "RMSE_DJF": 0.07123592495918274,
+    "RMSE_MAM": 0.1074138954281807,
+    "RMSE_JJA": 0.11223209649324417,
+    "RMSE_SON": 0.09325430542230606
+   },
+   "params": 5825,
+   "train_s": 5.7,
+   "cpu_ms_7day": 0.09,
+   "label": "MLP",
+   "kind": "learned",
+   "about": "Per-hour multilayer perceptron baseline",
+   "skill_vs_physics_proxy_RMSE": 0.14048077141498538
+  },
+  "physics_proxy": {
+   "test": {
+    "hours": 210107,
+    "MAE": 0.0743519589304924,
+    "RMSE": 0.11742056906223297,
+    "MBE": -0.01211508922278881,
+    "daily_energy_MAPE": 0.40871647000312805,
+    "daily_energy_bias": -0.07409337162971497,
+    "RMSE_DJF": 0.0818566381931305,
+    "RMSE_MAM": 0.12775571644306183,
+    "RMSE_JJA": 0.13136476278305054,
+    "RMSE_SON": 0.10324928909540176
+   },
+   "PR": 0.8209434747695923,
+   "label": "Physics proxy",
+   "kind": "numerical",
+   "about": "The training package's simple physics, with a performance ratio fitted on the training data",
+   "skill_vs_physics_proxy_RMSE": 0.0
+  }
+ },
+ "built": "2026-12-16",
+ "seconds": 2355.8
+}
