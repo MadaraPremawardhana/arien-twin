@@ -49,6 +49,19 @@
     if (o.valueLabels) cfg.plugins = [valueLabels(p, o)];
     return make(canvas, cfg);
   }
+  /** Several series as grouped bars: {labels, series:[{label, values, color}], unit, yTitle, decimals} */
+  function grouped(canvas, o) {
+    const p = PALETTE();
+    const ds = o.series.map(x => bar(x.values, x.color, { label: x.label, maxBarThickness: 14, categoryPercentage: 0.8, barPercentage: 0.92 }));
+    return make(canvas, { type: 'bar', data: { labels: o.labels, datasets: ds }, options: options(p, { ...o, legend: o.legend !== false }) });
+  }
+  /** Several series as lines over categories: {labels, series:[{label, values, color, width, dash}], unit, yTitle, decimals} */
+  function lines(canvas, o) {
+    const p = PALETTE();
+    const ds = o.series.map(x => ({ type: 'line', label: x.label, data: x.values, borderColor: x.color, backgroundColor: x.color, borderWidth: x.width || 1.6,
+      borderDash: x.dash || [], pointRadius: 0, pointHoverRadius: 4, tension: 0.25 }));
+    return make(canvas, { type: 'line', data: { labels: o.labels, datasets: ds }, options: options(p, { ...o, legend: o.legend !== false }) });
+  }
   /** Stacked bars plus an optional line on a second axis: {labels, stacks:[{label, values, color}], line:{label, values, color}} */
   function combo(canvas, o) {
     const p = PALETTE();
@@ -91,8 +104,8 @@
   function valueLabels(p, o) {
     return { id: 'valueLabels', afterDatasetsDraw(c) {
       const g = c.ctx, meta = c.getDatasetMeta(0); g.save(); g.fillStyle = p.fg; g.font = `500 10.5px ${MONO}`; g.textAlign = 'center';
-      meta.data.forEach((el, i) => { const v = o.values[i]; if (!(v > 0)) return; g.fillText(fmtNum(v, v >= 100 ? 0 : 1), el.x, el.y - 4); }); g.restore();
+      meta.data.forEach((el, i) => { const v = o.values[i]; if (!(v > 0)) return; g.fillText(fmtNum(v, o.labelDecimals ?? (v >= 100 ? 0 : 1)), el.x, el.y - 4); }); g.restore();
     } };
   }
-  root.ArienCharts = { bars, combo, dayCurve, make, PALETTE, fmtNum, money };
+  root.ArienCharts = { bars, combo, grouped, lines, dayCurve, make, PALETTE, fmtNum, money };
 })(typeof window !== 'undefined' ? window : globalThis);

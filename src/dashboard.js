@@ -204,6 +204,128 @@
     return `<div class="fc-head"><div><span class="fc-big">${num(tot)}</span> kWh in year 1</div><div class="hint">${api.escapeHtml(api.modelLabel(m.y.model))} on ERA5 weather, ${api.fmtDay(m.y.start)} ${new Date(m.y.start).getUTCFullYear()} – ${api.fmtDay(m.y.end)} ${new Date(m.y.end).getUTCFullYear()}, after ${m.a.systemLosses}% system losses</div></div>
       <div class="db-chart tall"><canvas id="db-monthly-chart"></canvas></div>`;
   }
+  // ---------------------------------------------------------------- model comparison (Developer mode)
+  const BENCH_TWIN = { snn: 'snn1' };                       // benchmark key -> the twin's model key
+  const EXTRA_COLORS = { gru: '#c7a8ff', mlp: '#7fd1c7', physics_proxy: '#8ea3b1', snn: '#ff8a4c' };
+  const SEASONS = [['RMSE_DJF', 'Winter'], ['RMSE_MAM', 'Spring'], ['RMSE_JJA', 'Summer'], ['RMSE_SON', 'Autumn']];
+  const mColor = (k) => api.MODEL_COLORS[k] || EXTRA_COLORS[k] || '#8ea3b1';
+  const esc = (x) => api.escapeHtml(String(x ?? ''));
+  let cmpBusy = false, cmpMsg = '', cmpShare = 0;
+  /** Scores on measured generation: the CI benchmark file, else the learned models from SNN-1's model file */
+  function benchData() {
+    const b = api.benchmark(); if (b && b.models) return b;
+    const f = api.snnFile(); if (!f || !f.test) return null;
+    const names = { snn: 'SNN-1', gru: 'GRU', mlp: 'MLP', physics_proxy: 'Physics proxy' };
+    const models = {};
+    for (const [k, v] of Object.entries(f.test)) {
+      const t = { ...v }; const bs = (f.test_by_season || {})[k] || {};
+      for (const [sk] of SEASONS) { const q = sk.slice(5); if (bs[q] != null) t[sk] = bs[q]; }
+      models[k] = { label: names[k] || k, kind: k === 'physics_proxy' ? 'numerical' : 'learned', test: t };
+    }
+    const tr = f.trained || {};
+    return { partial: true, models, order: Object.keys(models), years: { train: (tr.years || [])[0], test: (tr.years || []).slice(-1)[0] },
+      n_test_systems: null, samples: tr.samples && tr.samples.test, synthetic: !!f.synthetic };
+  }
+  /** kW/kWp RMSE on measured generation for one of the twin's models, if benchmarked */
+  function benchRmse(twinKey) {
+    const b = benchData(); if (!b) return null;
+    const k = Object.keys(BENCH_TWIN).find(x => BENCH_TWIN[x] === twinKey) || twinKey;
+    const m = b.models[k === 'snn1' ? 'snn' : k]; return m && m.test ? m.test.RMSE : null;
+  }
+  function benchHtml() {
+    const b = benchData();
+    if (!b) return '<p class="hint">No benchmark yet: the SNN-1 model file has no test scores.</p>';
+    const rows = (b.order || Object.keys(b.models)).filter(k => b.models[k] && b.models[k].test).map(k => ({ k, ...b.models[k] }));
+    rows.sort((x, y) => x.test.RMSE - y.test.RMSE);
+    const cols = [['RMSE', 'RMSE', 3], ['MAE', 'MAE', 3], ['MBE', 'Bias', 3], ['daily_energy_MAPE', 'Daily energy error', 'pct'], ...SEASONS.map(([k, l]) => [k, l, 3])];
+    const best = {}; cols.forEach(([c]) => { const v = rows.map(r => r.test[c]).filter(x => x != null && isFinite(x)); if (v.length) best[c] = c === 'MBE' ? Math.min(...v.map(Math.abs)) : Math.min(...v); });
+    const phys = b.models.physics_proxy && b.models.physics_proxy.test.RMSE;
+    const cell = (r, [c, , d]) => { const v = r.test[c]; const isBest = v != null && (c === 'MBE' ? Math.abs(v) === best[c] : v === best[c]);
+      return `<td class="nr ${isBest ? 'best' : ''}">${v == null || !isFinite(v) ? '—' : d === 'pct' ? pct(v, 1) : (c === 'MBE' && v > 0 ? '+' : '') + num(v, d)}</td>`; };
+    const table = `<div class="table-wrap"><table class="db-table db-bench-table"><thead><tr><th>Model</th><th>Type</th>${cols.map(c => `<th class="nr">${c[1]}</th>`).join('')}<th class="nr">vs physics proxy</th></tr></thead><tbody>
+      ${rows.map(r => `<tr data-model="${esc(r.k)}"><td><span class="swatch" style="background:${mColor(r.k)}"></span>${esc(r.label)}${r.k === 'snn1' ? ' <span class="db-tag">check</span>' : ''}</td><td>${r.kind === 'learned' ? 'Learned' : 'Numerical'}</td>
+        ${cols.map(c => cell(r, c)).join('')}<td class="nr">${phys && r.k !== 'physics_proxy' ? (r.test.RMSE < phys ? '−' : '+') + pct(Math.abs(1 - r.test.RMSE / phys), 0) : '—'}</td></tr>`).join('')}
+      </tbody></table></div>`;
+    const setup = b.twin_setup || null;
+    const what = `Hourly output per kWp against measured generation from ${b.n_test_systems ? num(b.n_test_systems) + ' ' : ''}UK home PV systems the models never saw${b.years && b.years.test ? `, in ${b.years.test}` : ''}${b.years && b.years.train ? ` (learned models trained on ${b.years.train})` : ''}: ${b.hours ? num(b.hours) + ' daylight hours, ' : ''}${b.samples ? num(b.samples) + ' system-days' : ''}. kW per kWp, so an RMSE of 0.10 is 10% of capacity. Best in each column in green; bias is the mean of model − measured.`;
+    const notes = [
+      b.partial ? '<b>Numerical models not benchmarked yet.</b> Only the learned models and the training package’s physics proxy are scored. Run the <code>Model benchmark</code> workflow on GitHub to score the twin’s own models on the same hours.' : '',
+      b.synthetic ? '<b>Stand-in model:</b> these scores come from synthetic test data.' : '',
+      setup ? `Twin models: one unshaded array of the default module (${esc(setup.module)}) at each system’s tilt and orientation, ${pct(setup.losses, 0)} system losses as the twin applies them, weather at the ${esc(b.weather || '')}. ${setup.notes && setup.notes.length ? 'Inputs not available: ' + esc(setup.notes.join('; ')) + '.' : ''}` : '',
+      'Daily energy error is the mean, over fully measured days, of |model − measured| ÷ measured for each day’s energy, so dull winter days weigh as much as bright ones.',
+      b.models.physics_proxy ? `The physics proxy’s performance ratio${b.models.physics_proxy.PR ? ` (${num(b.models.physics_proxy.PR, 2)})` : ''} was fitted to the training systems; the twin’s models use fixed assumptions, so part of their error is calibration.` : '',
+      b.models.snn1 ? '“SNN-1 (twin’s copy)” is the JavaScript network the twin runs, scored here as a check that it matches the package.' : '',
+      'Data: Sheffield Solar uk_pv via Open Climate Fix (CC BY 4.0). Weather: Open-Meteo free API (pilot, non-commercial).'
+    ].filter(Boolean);
+    return `<p class="hint">${what}</p>
+      <div class="db-chart"><canvas id="db-bench-chart" aria-label="RMSE by model on measured generation"></canvas></div>
+      ${table}<ul class="db-notes">${notes.map(n => `<li>${n}</li>`).join('')}</ul>`;
+  }
+  function cmpHtml() {
+    const c = S.modelCmp;
+    const runBtn = `<button class="btn ${c ? '' : 'primary'}" id="db-cmp-run" ${cmpBusy ? 'disabled' : ''}>${c ? 'Run again' : 'Compare all models'}</button>`;
+    const status = cmpBusy ? `<div class="db-cmp-busy"><span class="spinner"></span><span id="db-cmp-msg">${esc(cmpMsg)}</span><progress id="db-cmp-prog" max="1" value="${cmpShare}"></progress></div>` : '';
+    if (!c) return `<p class="hint">Runs every model the twin has — ${api.LIVE_KEYS.map(k => esc(api.modelShort(k))).join(', ')} — on this site’s last 12 months of weather and the 7-day forecast, hour by hour with the same shading. Takes about a minute.</p><div class="row">${runBtn}</div>${status}`;
+    const keys = c.keys, live = c.live && keys.includes(c.live) ? c.live : keys[0];
+    const tot = keys.map(k => c.year.total[k]).filter(isFinite).sort((a, b) => a - b), med = tot.length ? (tot.length % 2 ? tot[tot.length >> 1] : (tot[tot.length / 2 - 1] + tot[tot.length / 2]) / 2) : NaN;
+    // hourly difference from the live model, daylight hours, as a share of its mean
+    const H = c.year.hourly, hl = H[live], day = []; for (let i = 0; i < hl.length; i++) if (keys.some(k => H[k][i] > 0)) day.push(i);
+    const meanLive = day.reduce((t, i) => t + hl[i], 0) / Math.max(day.length, 1);
+    const rmsd = (k) => meanLive > 0 ? Math.sqrt(day.reduce((t, i) => t + (H[k][i] - hl[i]) ** 2, 0) / Math.max(day.length, 1)) / meanLive : NaN;
+    const corr = (k) => { const n = day.length; if (!n) return NaN; let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0; for (const i of day) { const x = hl[i], y = H[k][i]; sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y; }
+      const v = (n * sxx - sx * sx) * (n * syy - sy * sy); return v > 0 ? (n * sxy - sx * sy) / Math.sqrt(v) : NaN; };
+    const wk = c.week, wkTot = (k) => wk && wk.by[k] ? wk.by[k].reduce((a, b) => a + b, 0) : NaN;
+    const lo = Math.min(...tot), hi = Math.max(...tot);
+    const b = benchData(), benched = keys.map(k => [k, benchRmse(k)]).filter(([, v]) => v != null);
+    const bestB = benched.length >= 2 ? benched.reduce((a, x) => x[1] < a[1] ? x : a) : null; // meaningful only once the numerical models are scored too
+    const kpis = `<div class="kpis">
+      ${kpi('Models compared', num(keys.length), '', c.missing.length ? `Not run: ${c.missing.map(k => esc(api.modelShort(k))).join(', ')}` : 'all of the twin’s models')}
+      ${kpi('Spread over 12 months', pct((hi - lo) / med, 0), '', `${num(lo)}–${num(hi)} kWh a year`)}
+      ${kpi('Median model', num(med), 'kWh/yr', `${num(med / c.kwp)} kWh per kWp`)}
+      ${bestB ? kpi('Closest to measured', esc(api.modelShort(bestB[0])), '', `RMSE ${num(bestB[1], 3)} kW/kWp on the uk_pv test (benchmark below)`) : kpi('Closest to measured', '—', '', 'needs the numerical models’ benchmark (below)')}
+    </div>`;
+    const rows = keys.slice().sort((a, b2) => c.year.total[b2] - c.year.total[a]);
+    const table = `<div class="table-wrap"><table class="db-table db-cmp-table"><thead><tr><th>Model</th><th>Type</th><th class="nr">Next 7 days kWh</th><th class="nr">12 months kWh</th><th class="nr">kWh/kWp</th><th class="nr">vs median</th><th class="nr">Shading loss</th><th class="nr">Hourly difference from ${esc(api.modelShort(live))}</th><th class="nr">Correlation</th><th class="nr">RMSE on measured</th></tr></thead><tbody>
+      ${rows.map(k => { const t = c.year.total[k], u = c.year.unshaded[k], r = benchRmse(k);
+        return `<tr data-model="${k}"><td><span class="swatch" style="background:${mColor(k)}"></span>${esc(api.modelShort(k))}${k === live ? ' <span class="db-tag">live</span>' : ''}</td><td>${k === 'snn1' ? 'Learned' : 'Numerical'}</td>
+          <td class="nr">${num(wkTot(k), 1)}</td><td class="nr">${num(t)}</td><td class="nr">${num(t / c.kwp)}</td><td class="nr">${(t >= med ? '+' : '−') + pct(Math.abs(t / med - 1), 1)}</td>
+          <td class="nr">${u > 0 ? pct(1 - t / u, 1) : '—'}</td><td class="nr">${k === live ? '—' : pct(rmsd(k), 0)}</td><td class="nr">${k === live ? '—' : num(corr(k), 3)}</td><td class="nr">${r == null ? '—' : num(r, 3)}</td></tr>`; }).join('')}
+      </tbody></table></div>`;
+    const caveats = [
+      `12 months: ${esc(c.year.source || 'ERA5 reanalysis')}${c.year.start ? `, ${api.fmtDay(c.year.start)} to ${api.fmtDay(c.year.end)}` : ''}. Energy after ${pct(1 - c.loss, 0)} system losses.`,
+      wk ? `7 days: ${esc(wk.source || 'forecast')}.` : `7-day forecast not available${c.fcErr ? ': ' + esc(c.fcErr) : ''}.`,
+      keys.includes('snn1') ? `SNN-1 learned real homes’ output, which already includes typical shading; the twin’s traced shading is ${c.snnShade ? 'applied on top (switch in Models)' : 'not applied to it (switch in Models)'}.` : '',
+      'Hourly difference is the root-mean-square of the hourly gap in daylight, as a share of the live model’s mean. RMSE on measured is from the benchmark below.',
+      S.modelCmp.stale ? '<b>The design changed since this comparison.</b>' : ''
+    ].filter(Boolean);
+    return `<div class="row db-cmp-actions">${runBtn}<span class="hint">Run ${new Date(c.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></div>${status}
+      ${kpis}
+      <div class="db-two"><div><h4 class="db-sub">Monthly production by model</h4><div class="db-chart tall"><canvas id="db-cmp-months" aria-label="Monthly production by model"></canvas></div></div>
+        <div><h4 class="db-sub">Next 7 days by model</h4><div class="db-chart tall"><canvas id="db-cmp-week" aria-label="Daily production for the next 7 days by model"></canvas></div></div></div>
+      ${table}<ul class="db-notes">${caveats.map(n => `<li>${n}</li>`).join('')}</ul>`;
+  }
+  function drawModelCharts() {
+    const Ch = C(); if (!Ch) return;
+    const b = benchData();
+    if (b && $('#db-bench-chart')) {
+      const rows = (b.order || Object.keys(b.models)).filter(k => b.models[k] && b.models[k].test && k !== 'snn1').sort((x, y) => b.models[x].test.RMSE - b.models[y].test.RMSE);
+      Ch.bars($('#db-bench-chart'), { labels: rows.map(k => b.models[k].label), values: rows.map(k => b.models[k].test.RMSE), color: rows.map(mColor), unit: 'kW/kWp', decimals: 3, labelDecimals: 3, yTick: (v) => num(v, 2), yTitle: 'RMSE, kW per kWp', valueLabels: true });
+    }
+    const c = S.modelCmp;
+    if (c && $('#db-cmp-months')) {
+      Ch.lines($('#db-cmp-months'), { labels: api.MONTHS, series: c.keys.map(k => ({ label: api.modelShort(k), values: c.year.months[k], color: mColor(k), width: k === c.live ? 2.6 : 1.5, dash: k === 'snn1' ? [5, 3] : [] })), unit: 'kWh', decimals: 0, yTitle: 'kWh' });
+      if (c.week && $('#db-cmp-week')) Ch.grouped($('#db-cmp-week'), { labels: c.week.days.map((t, i) => dayName(t + 3600000, i)), series: c.week.keys.map(k => ({ label: api.modelShort(k), values: c.week.by[k], color: mColor(k) })), unit: 'kWh', decimals: 1, yTitle: 'kWh' });
+    }
+  }
+  async function runCompare() {
+    if (cmpBusy) return;
+    cmpBusy = true; cmpMsg = 'Starting…'; cmpShare = 0;
+    const box = $('#db-models'); if (box) box.querySelector('.db-card-body, .db-models-body').innerHTML = cmpHtml();
+    try {
+      await api.compareModels((msg, share) => { cmpMsg = msg; cmpShare = share; const m = $('#db-cmp-msg'), p = $('#db-cmp-prog'); if (m && msg) m.textContent = msg; if (p) p.value = share; });
+    } catch (e) { api.toast('Model comparison failed: ' + (e.message || e), 'err', 9000); }
+    finally { cmpBusy = false; if (S.view === 'dashboard') render(); }
+  }
   function sitesHtml() {
     const list = api.listSites(), acct = S.account;
     const note = acct ? `<p class="hint">In your ARIEN account${acct.user.first_name ? ' (' + api.escapeHtml(acct.user.first_name) + ')' : ''}: the same sites as on arien.base44.app, on every device you sign in on.</p>` : '';
@@ -258,9 +380,12 @@
       ${card('db-shading', 'Shading from objects', shadingHtml(m), 'span-12')}
       ${card('db-finance', 'Financial overview', financeHtml(m), 'span-12')}
       ${card('db-monthly', 'Monthly production', monthlyHtml(m), 'span-12')}
+      ${api.isDev() ? card('db-models', 'Model comparison: this site', `<div class="db-models-body">${cmpHtml()}</div>`, 'span-12 dev-only') : ''}
+      ${api.isDev() ? card('db-bench', 'Model benchmark: measured generation', benchHtml(), 'span-12 dev-only') : ''}
       ${card('db-assume', 'Assumptions', assumptionsHtml(m), 'span-12')}
       ${card('db-reports', 'Reports', reportHtml(), 'span-12')}`;
     drawCharts(m); wireCommon(); setFoot(m);
+    if (api.isDev()) { drawModelCharts(); const cr = $('#db-cmp-run'); if (cr) cr.onclick = () => runCompare(); }
     const rr = $('#db-rerun'); if (rr) rr.onclick = () => run(true);
     $('#db-horizon').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; horizon = +b.dataset.h; render(); };
     $('#db-assume').addEventListener('change', (e) => {

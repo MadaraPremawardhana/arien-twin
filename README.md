@@ -262,7 +262,7 @@ Pick it under **Models** as the live model or in the comparison; it is labelled 
 SNN-1 is the spiking neural network from the ARIEN Machine Learning project (`arien-snn` package: Linear 24→64 → LIF → Linear 64→64 → recurrent LIF → read of each hour's spike counts, 4 sub-steps an hour, one UTC day at a time). It predicts AC output per kWp from 24 hourly features (sun geometry, pvlib clear sky and transposition, Open-Meteo weather, panel tilt and orientation, latitude, day of year).
 
 - **Where:** Developer mode → **Models**: as the live model or in the comparison, with a model card (training data, test scores) and the switch *Apply the twin's shading to SNN-1*. User mode never uses it: switching to User mode puts the previous physics model back, and switching to Developer mode brings SNN-1 back.
-- **The model file in this build is a stand-in.** No run on real `uk_pv` data existed when it was integrated (15 Dec 2026), so `src/snn-model.json` was built from the package's own synthetic fixture (`make_fixture.py`, 24 systems, 102 s on CPU). The card says so in orange. Its outputs and scores say nothing about real accuracy.
+- **The model is a pilot trained on real data** (merged 16 Dec 2026 from `snn-train`, run `ml/runs/2026-12-15-run49619404857`): 250 `uk_pv` systems, trained on 2023, tested on 50 unseen systems in 2024 (17,150 system-days). Test RMSE in kW per kWp: SNN-1 0.101, GRU 0.098, MLP 0.101, the package's physics proxy 0.117. Orientation check passed (east-facing systems peak at 11.56 h solar time, west-facing at 12.70 h). Weather came from Open-Meteo's free API, so the card labels it a pilot: fine for testing, not for a product model. (15 Dec: a stand-in trained on synthetic data was used until this run existed.)
 - **Dropping in the real model** (after `scripts/run_pipeline.py` on real data has written a run folder with `arien_snn1.onnx`, `model_card.json`, `report.json`):
   ```
   python tools/snn/build_snn_asset.py --run /path/to/runs/real-v1 --out src/snn-model.json
@@ -277,6 +277,15 @@ SNN-1 is the spiking neural network from the ARIEN Machine Learning project (`ar
   - *Losses:* the network learned real homes' output, which already includes their losses, so the twin divides by (1 − system losses) before its results take the losses off again. Without this, losses would be counted twice.
   - *Shading:* `uk_pv` already includes typical shading, so the twin's traced shading is **off by default**. With the switch on, each array's output is scaled by the HDKR irradiance with and without the traced shade.
 - **Data credit:** training data is Sheffield Solar's `uk_pv` (Open Climate Fix, CC BY 4.0, DOI 10.57967/hf/0878) with Open-Meteo weather.
+
+### Model comparison (Developer dashboard)
+
+Two cards on the Dashboard in Developer mode (never in User mode):
+
+- **Model comparison: this site.** *Compare all models* runs every model the twin has (RW-GHI, HDKR, Karamov, Kasten, Bálint, USM-1, SNN-1 and the seasonal rule) on the site's last 12 months of ERA5 weather and the 7-day forecast, hour by hour with the same shading traces as the yield estimate (`runYield` with `allHourly`). It shows the spread between models, monthly production per model, the next 7 days per model, and a table: 7-day and 12-month energy after losses, kWh/kWp, difference from the median, shading loss, hourly difference from and correlation with the live model, and each model's RMSE on measured generation from the benchmark. The live model's 12-month figure equals the dashboard's yield exactly (`test/model_compare_check.py`). A design change marks it out of date.
+- **Model benchmark: measured generation.** Every model scored on SNN-1's `uk_pv` test hours (unseen systems, unseen year) with the training package's own metrics: RMSE, MAE, bias, daily energy error, RMSE by season, and skill against the physics proxy. Until the benchmark has run it shows the learned models and the physics proxy from the SNN-1 model file, and says the numerical models are not benchmarked yet.
+
+**Running the benchmark.** GitHub → Actions → *Model benchmark* → *Run workflow* (needs the `HF_TOKEN` secret, as *Train SNN-1*). `ml/benchmark/twin_models.py` rebuilds the test set exactly as `run_pipeline.py` does, fetches Open-Meteo's total cloud cover for the test cells (the twin's cloud models need it; the training weather has only the three layers), and runs `ml/benchmark/twin_models.js` — the twin's own `physics.js`, `weather.js` and `snn.js` under Node — for each test hour. Each system is one unshaded array of the default module at the system's tilt and orientation, with the twin's 14% system losses and the Bálint thermal model stepped hour to hour, as in the yield estimate. The workflow commits `ml/runs/<run>/twin_models.json` and `src/model-benchmark.json` to `main`. On the synthetic fixture, the twin's JavaScript SNN-1 scores the same RMSE as the package to five digits on the same 26,853 hours, which checks the test set and hour alignment. Fairness caveats are shown under the table: the physics proxy's performance ratio is fitted to the training systems while the twin's models use fixed assumptions; USM-1 runs without measured pressure, snow depth or aerosol.
 
 ## Layout
 
@@ -315,6 +324,8 @@ test/sites_check.py      My sites first, New site (save first, discard), open si
 test/usm1_check.py       USM-1: listed as experimental, inputs on demand, live power, period run, yield
 test/snn.test.js       node test/snn.test.js (SNN-1 against pvlib and ONNX Runtime fixtures)
 test/snn_check.py      SNN-1 in Developer mode: card, inputs on demand, power = network output, shading switch, yield, User mode, outside GB
+test/model_compare_check.py  Developer dashboard: all models on this site, benchmark on measured generation (optionally with a benchmark file)
+ml/benchmark/          twin_models.py + twin_models.js: the twin's models scored on the uk_pv test set (Model benchmark workflow)
 test/roof_snap_check.py  arrays dropped on gable, flat and ground surfaces; snap toggle and button
 test/buildings_check.py  object groups, drawing buildings in 3D and on the map, floors and roof, save and reopen
 tools/fetch_weather.py fills the weather-data branch (run by the workflow)

@@ -2417,6 +2417,46 @@ void main() {
     } catch (e) { toast('Yield estimate failed: ' + (e.message || e), 'err', 9000); setResultsBusy(''); return null; }
     finally { yieldBusy = false; }
   }
+  // ------------------------------------------------------------------ every model on this site (Developer dashboard)
+  let cmpBusy = false;
+  /**
+   * Runs every model the twin has (the numerical ones and SNN-1) on the site's last 12 months of ERA5 weather and
+   * the 7-day forecast, hour by hour with the same shading, as the yield estimate does. Developer mode only.
+   * onStep(text, share 0..1) reports progress. Result in state.modelCmp.
+   */
+  async function compareModels(onStep = () => {}) {
+    if (isUser() || !state.arrays.length || cmpBusy) return null;
+    cmpBusy = true;
+    try {
+      const want = LIVE_KEYS.slice();
+      onStep('Loading 12 months of weather…', 0);
+      const ys = await yearWeather();
+      onStep('Running every model on 12 months of weather…', 0.02);
+      const yr = await runYield(ys, (f) => onStep('Running every model on 12 months of weather…', 0.02 + f * 0.78), { keys: want, quiet: true, allHourly: true });
+      let wk = null, fcErr = '';
+      try {
+        onStep('Loading the 7-day forecast…', 0.8);
+        const fs = await WX.fetchSeries({ mode: 'forecast', lat: state.site.lat, lon: state.site.lon, apiKey: state.wx.apiKey || '', cacheBase: weatherCacheBase() });
+        wk = await runYield(fs, (f) => onStep('Running every model on the 7-day forecast…', 0.82 + f * 0.17), { keys: want, quiet: true, allHourly: true });
+      } catch (e) { fcErr = e.message || String(e); }
+      const off = utcOffset(), dayOf = (t) => { const d = new Date(t - 3600000 + off); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - off; };
+      const loss = 1 - finAssume().systemLosses / 100;
+      const week = wk ? (() => {
+        const days = [...new Set(wk.hourly.times.map(dayOf))].sort((a, b) => a - b).slice(0, 7);
+        const by = Object.fromEntries(wk.keys.map(k => [k, days.map(d => wk.hourly.times.reduce((t, tt, i) => t + (dayOf(tt) === d ? wk.hourlyBy[k][i] : 0), 0) * loss)]));
+        return { days, by, keys: wk.keys, source: wk.source };
+      })() : null;
+      const missing = want.filter(k => !yr.keys.includes(k));
+      state.modelCmp = {
+        at: Date.now(), kwp: yr.kwp, loss, live: state.live, keys: yr.keys, missing, snnShade: !!state.snnShade,
+        year: { total: Object.fromEntries(yr.keys.map(k => [k, yr.perModel[k] * loss])), months: Object.fromEntries(yr.keys.map(k => [k, yr.monthsBy[k].map(v => v * loss)])),
+          unshaded: Object.fromEntries(yr.keys.map(k => [k, yr.unshadedBy[k] * loss])), hourly: yr.hourlyBy, times: yr.hourly.times, start: yr.start, end: yr.end, source: yr.source },
+        week, fcErr
+      };
+      onStep('', 1);
+      return state.modelCmp;
+    } finally { cmpBusy = false; }
+  }
   async function yearWeather() {
     let ys = state.yearWx;
     if (!ys || Math.abs(ys.lat - state.site.lat) > 0.06 || Math.abs(ys.lon - state.site.lon) > 0.06) {
@@ -2452,6 +2492,7 @@ void main() {
     const binAz = opt.binAz || (nP > 150 ? 3 : 1.5), binAlt = opt.binAlt || (nP > 150 ? 1.5 : 0.75); // degrees: shading is reused within a bin
     const off = s.utcOffset * 1000; let lastYield = performance.now(), prevDay = false;
     const unshadedTrans = [], hourly = new Float64Array(s.time.length), lostBy = {}; // live model, kWh in each hour (DC); shading loss by cause
+    const hourlyBy = opt.allHourly ? Object.fromEntries(keys.map(x => [x, new Float32Array(s.time.length)])) : null; // every model, for the model comparison
     for (let i = 0; i < s.time.length; i++) {
       const t = s.time[i] - 1800000; // radiation is the mean of the hour ending at time[i]
       const w = WX.sample(s, t, state.site.lat, state.site.lon);
@@ -2466,6 +2507,7 @@ void main() {
         const r1 = computePower(k, w, sunVec, trans, TsS[k], prevDay ? 3600 : null, arrs, gs);
         const r0 = computePower(k, w, sunVec, unshadedTrans, TsU[k], prevDay ? 3600 : null, arrs, gs);
         month[k][m] += r1.kw; total[k] += r1.kw; unshaded[k] += r0.kw;
+        if (hourlyBy) hourlyBy[k][i] = r1.kw;
         if (k === keys[0]) {
           hourly[i] = r1.kw;
           const lost = r0.kw - r1.kw;
@@ -2483,7 +2525,8 @@ void main() {
       start: s.start, end: s.end, source: s.source, cached: !!s.fromCache, tiles: !!hz, at: Date.now(),
       hourly: { times: s.time.slice(), kwh: Array.from(hourly), scale, utcOffset: s.utcOffset * 1000 },
       shadingBy: Object.entries(lostBy).map(([key, kwh]) => ({ key, label: hitterLabel(key), kwh: kwh * scale })).filter(r => r.kwh > 0.01).sort((a, b) => b.kwh - a.kwh),
-      unshadedTotal: unshaded[k] * scale, samples: state.shade.samples };
+      unshadedTotal: unshaded[k] * scale, samples: state.shade.samples,
+      keys, monthsBy: Object.fromEntries(keys.map(x => [x, month[x].map(v => v * scale)])), unshadedBy: Object.fromEntries(keys.map(x => [x, unshaded[x] * scale])), hourlyBy };
   }
   // ------------------------------------------------------------------ any dates, hour by hour (Customer view)
   const tzName = () => (state.wx.series && state.wx.series.tzName) || (state.yearWx && state.yearWx.tzName) || null;
@@ -2638,6 +2681,7 @@ void main() {
     state.run = null; // any change to panels or obstacles invalidates the period run
     if (state.yieldRes) state.yieldRes.stale = true;
     if (state.forecastRes) { state.forecastRes.stale = true; refreshForecastSoon(); }
+    if (state.modelCmp) state.modelCmp.stale = true;
     updateQuickLoss(now ? 0 : 350);
     if (window.ArienPlanner && state.view === 'design') ArienPlanner.redraw();
     if (state.account) state.accountDirty = true; // results no longer match the saved site until it is saved again
@@ -2745,7 +2789,9 @@ void main() {
   function dashboardApi() {
     return {
       state, PN, PL, PH, WX, toast, escapeHtml, fmtDay, fmtTime, utcOffset, modelLabel, modelShort, MONTHS, DAYS, cssVar,
-      ensureResults, designSummary, listSites, deleteSite: deleteNamedSite, setView, totalKwp, saveSoon,
+      ensureResults, designSummary, listSites,
+      isDev: () => !isUser(), compareModels, LIVE_KEYS, MODEL_COLORS, MODEL_NOTE, liveModel: () => state.live,
+      benchmark: () => window.ArienModelBenchmark || null, snnFile: () => window.ArienSnnModel || null, deleteSite: deleteNamedSite, setView, totalKwp, saveSoon,
       openSite: switchSite, openSiteId,
       newDesign: () => setView('design'),
       newSite: startNewSite, isOpenSite,

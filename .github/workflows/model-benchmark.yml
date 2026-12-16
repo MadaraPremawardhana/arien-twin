@@ -1,0 +1,94 @@
+# Scores the twin's own models (RW-GHI, HDKR, Karamov, Kasten, Bálint, USM-1, the seasonal rule, and its
+# JavaScript copy of SNN-1) on the same uk_pv test hours as SNN-1, GRU, MLP and the physics proxy, then
+# commits the comparison the Developer dashboard shows (src/model-benchmark.json) to main.
+# Needs the repository secret HF_TOKEN (as Train SNN-1). Weather: Open-Meteo for the test cells' test year
+# (about 1,100 weighted calls, cached), plus total cloud cover, which the twin's cloud models need.
+name: Model benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      run: { description: "Run folder under ml/runs (empty: the latest)", default: "" }
+
+permissions:
+  contents: write
+
+concurrency:
+  group: model-benchmark
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the Hugging Face token
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          if [ -z "$HF_TOKEN" ]; then echo "::error::Add the repository secret HF_TOKEN (see Train SNN-1)."; exit 1; fi
+
+      - name: Pick the run
+        id: run
+        run: |
+          R="${{ github.event.inputs.run }}"
+          [ -z "$R" ] && R="$(ls -d ml/runs/*/ | sort | tail -1)"
+          R="${R%/}"; [ -d "$R" ] || R="ml/runs/$R"
+          test -f "$R/systems.csv" && test -f "$R/report.json"
+          echo "dir=$R" >> "$GITHUB_OUTPUT"; echo "Run: $R"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install (CPU PyTorch)
+        run: |
+          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet -r ml/arien-snn/requirements-train.txt
+
+      - name: Download uk_pv (metadata, bad_data, 30-minute 2023 and 2024)
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          python - <<'PY'
+          from huggingface_hub import snapshot_download
+          snapshot_download("openclimatefix/uk_pv", repo_type="dataset", local_dir="data/uk_pv",
+                            allow_patterns=["metadata.csv", "bad_data.csv",
+                                            "30_minutely/year=2023/*", "30_minutely/year=2024/*"])
+          PY
+
+      - name: Restore the weather cache
+        uses: actions/cache/restore@v4
+        with:
+          path: wx-cache
+          key: bench-wx-${{ github.run_id }}
+          restore-keys: bench-wx-
+
+      - name: Twin's models on the test set
+        run: |
+          python ml/benchmark/twin_models.py --data data/uk_pv --run "${{ steps.run.outputs.dir }}" --wx-cache wx-cache \
+            --out "${{ steps.run.outputs.dir }}/twin_models.json" --asset src/model-benchmark.json --work bench-work
+
+      - name: Save the weather cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: wx-cache
+          key: bench-wx-${{ github.run_id }}
+
+      - name: Commit the comparison
+        run: |
+          python build.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "${{ steps.run.outputs.dir }}/twin_models.json" src/model-benchmark.json index.html
+          git commit -m "Model benchmark: the twin's models on the uk_pv test set ($(basename ${{ steps.run.outputs.dir }}), run ${{ github.run_id }})" || exit 0
+          for i in 1 2 3; do git pull --rebase origin main && python build.py && git add index.html && (git diff --cached --quiet || git commit -m "Rebuild index.html") ; git push origin HEAD:main && break; sleep 5; done

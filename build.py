@@ -19,6 +19,8 @@ parts = {
     "/*@@PRODUCTS@@*/": (src / "products.js").read_text(),
     "/*@@SNN@@*/": (src / "snn.js").read_text(),
     "/*@@SNNMODEL@@*/": "window.ArienSnnModel = " + (src / "snn-model.json").read_text().strip() + ";",
+    # every model scored on measured uk_pv generation (ml/benchmark/twin_models.py, run by the Model benchmark workflow)
+    "/*@@MODELBENCH@@*/": "window.ArienModelBenchmark = " + ((src / "model-benchmark.json").read_text().strip() if (src / "model-benchmark.json").exists() else "null") + ";",
     "/*@@ASK@@*/": (src / "ask.js").read_text(),
     "/*@@CUSTOMER@@*/": (src / "customer.js").read_text(),
     "/*@@REPORT@@*/": (src / "report.js").read_text(),
