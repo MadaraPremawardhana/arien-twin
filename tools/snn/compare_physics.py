@@ -99,7 +99,7 @@ def twin_weather(cells_years, cache: Path, api_key=None, pause=None, budget_min=
     cache.mkdir(parents=True, exist_ok=True)
     got, stopped, t0, skipped = {}, {"wx": False, "aod": False}, time.time(), []
     with httpx.Client(timeout=httpx.Timeout(60.0, connect=20.0)) as client:
-        for kind in ("wx", "aod"):
+        for kind in ("aod", "wx"):        # aerosol first: one variable, quick; then the remaining weather
             for (cell, year) in cells_years:
                 f = cache / f"{kind}_{cell[0]:.3f}_{cell[1]:.3f}_{year}.json"
                 if f.exists():
@@ -165,8 +165,9 @@ def fit_scale(pred, Y, M, X):
     return float((Y[w] * pred[w]).sum() / max((pred[w] ** 2).sum(), 1e-12))
 
 
-def score(pred, Y, M, X, dates, mask):
-    """Metrics on a shared mask: hourly (daylight, measured, every model present) and daily energy."""
+def score(pred, Y, M, X, dates, mask, days_ok):
+    """Metrics on shared masks: hourly (daylight, measured, every model present) and daily energy on the same
+    days for every model (days_ok: fully measured, every model present in every daylight hour)."""
     w = mask
     e = (pred - Y)[w]
     out = {"hours": int(w.sum()), "RMSE": float(np.sqrt((e ** 2).mean())), "MAE": float(np.abs(e).mean()),
@@ -183,7 +184,7 @@ def score(pred, Y, M, X, dates, mask):
             out[f"RMSE_{name}"] = float(np.sqrt(((pred - Y)[ws] ** 2).mean()))
             out[f"MBE_{name}"] = float((pred - Y)[ws].mean())
             out[f"hours_{name}"] = int(ws.sum())
-    full = (M | (X[..., I_CS] <= 0)).all(1) & np.isfinite(np.where(X[..., I_CS] > 0, pred, 0)).all(1)
+    full = days_ok
     if full.any():
         ep = np.where(X[full][..., I_CS] > 0, pred[full], 0).sum(1)
         ey = Y[full].sum(1)
@@ -260,9 +261,13 @@ def main(argv=None):
     mask = te["M"] & (te["X"][..., I_CS] > 0)
     for k, p in preds.items():
         mask &= np.isfinite(p)
-    res = {k: score(p, te["Y"], te["M"], te["X"], te["date"], mask) for k, p in preds.items()}
+    days_ok = (te["M"] | (te["X"][..., I_CS] <= 0)).all(1)
+    for k, p in preds.items():
+        days_ok &= np.isfinite(np.where(te["X"][..., I_CS] > 0, p, 0)).all(1)
+    res = {k: score(p, te["Y"], te["M"], te["X"], te["date"], mask, days_ok) for k, p in preds.items()}
     scored_sys = sorted({int(s_) for s_, m_ in zip(te["ss_id"], mask.any(1)) if m_})
     report = {"run": run.name, "test": {"systems": int(test.ss_id.nunique()), "systems_scored": len(scored_sys),
+                                        "days_scored": int(days_ok.sum()),
                                         "year": y1, "system_days": len(te["X"]),
                                         "hours_scored": int(mask.sum())},
               "calibration": {"systems": int(val.ss_id.nunique()), "year": y0, "scales": scales,
