@@ -7,7 +7,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { INSTRUCTIONS, registerTools, registerPrompts } from './tools.js';
-import { TWIN_COMMIT, configure } from './engine.js';
+import { TWIN_COMMIT, BUILD_ID, configure } from './engine.js';
 
 export const VERSION = '0.2.0';
 
@@ -52,7 +52,7 @@ export async function handleHttp(request, opts = {}) {
   const url = new URL(request.url);
   if (opts.allowedHosts && opts.allowedHosts.length && !opts.allowedHosts.includes(url.hostname)) return rpcError(403, -32000, 'Host not allowed');
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-  if (url.pathname === '/healthz') return json(200, { ok: true, name: 'arien-mcp', version: VERSION, twin: TWIN_COMMIT });
+  if (url.pathname === '/healthz') return json(200, { ok: true, name: 'arien-mcp', version: VERSION, twin: TWIN_COMMIT, build: BUILD_ID });
   if (url.pathname === '/' && request.method === 'GET')
     return new Response('ARIEN MCP server. Connect an MCP client to /mcp (Streamable HTTP).\nHow to use: https://madarapremawardhana.github.io/arien-twin/web/ai/\n', { headers: { 'content-type': 'text/plain', ...CORS } });
   if (url.pathname !== '/mcp') return json(404, { error: 'Not found. The MCP endpoint is /mcp.' });

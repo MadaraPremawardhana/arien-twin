@@ -24,6 +24,8 @@ import BENCHMARK from '../../src/model-benchmark.json' with { type: 'json' };
 export { PH, WX, PN, SNN, FN, BENCHMARK };
 /* global __TWIN_COMMIT__ */
 export const TWIN_COMMIT = typeof __TWIN_COMMIT__ !== 'undefined' ? __TWIN_COMMIT__ : 'source';
+/* global __BUILD_ID__ */
+export const BUILD_ID = typeof __BUILD_ID__ !== 'undefined' ? __BUILD_ID__ : 'source';
 
 const H = 3600000, D2R = Math.PI / 180, THERMAL_CA = 9600;
 
@@ -35,7 +37,20 @@ export function configure(o = {}) {
 }
 export const settings = () => ({ commercialWeather: !!cfg.openMeteoKey, planeA: !!cfg.planeAUrl, fixtures: !!cfg.fetch && !!cfg.now });
 export const now = () => (cfg.now ? Date.parse(cfg.now) : Date.now());
-const doFetch = (...a) => (cfg.fetch || fetch)(...a);
+/** fetch with two retries (1.5 s, 4 s) on a network error or HTTP 429/5xx: Open-Meteo's free API drops or refuses some calls under load */
+async function doFetch(...a) {
+  const waits = [1500, 4000];
+  for (let i = 0; ; i++) {
+    try {
+      const r = await (cfg.fetch || fetch)(...a);
+      if (i < waits.length && (r.status === 429 || r.status >= 500)) { await new Promise(res => setTimeout(res, waits[i])); continue; }
+      return r;
+    } catch (e) {
+      if (i >= waits.length) throw e;
+      await new Promise(res => setTimeout(res, waits[i]));
+    }
+  }
+}
 export const planeAUrl = () => cfg.planeAUrl;
 export const httpFetch = doFetch;
 

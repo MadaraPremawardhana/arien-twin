@@ -11,12 +11,14 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync, copyFileSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sourceHash } from './scripts/source-hash.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.resolve(HERE, '../web/ai');
 const STAGE = path.join(HERE, 'build/mcpb');
 const pkg = JSON.parse(readFileSync(path.join(HERE, 'package.json'), 'utf8'));
 // The last commit that changed the twin's model code: the bundle runs exactly that code.
+const build_id = sourceHash();
 const twin = execFileSync('git', ['log', '-1', '--format=%h', '--', '../src'], { cwd: HERE }).toString().trim() || 'source';
 
 // Keep the Worker's stamp in step (wrangler.toml [define])
@@ -26,7 +28,7 @@ mkdirSync(OUT, { recursive: true });
 const file = path.join(OUT, 'arien-mcp.mjs');
 await build({
   entryPoints: [path.join(HERE, 'src/node.js')], outfile: file, bundle: true, platform: 'node', format: 'esm', target: 'node20',
-  minify: true, legalComments: 'linked', define: { __TWIN_COMMIT__: JSON.stringify(twin) },
+  minify: true, legalComments: 'linked', define: { __TWIN_COMMIT__: JSON.stringify(twin), __BUILD_ID__: JSON.stringify(build_id) },
   // The twin's modules are CommonJS; snn.js may require('zlib'). Give the ES module bundle a real require().
   banner: { js: `// ARIEN MCP server ${pkg.version} (twin models ${twin}). https://madarapremawardhana.github.io/arien-twin/web/ai/\n// (c) 2026 Madara Premawardhana. MIT licence. See arien-mcp.mjs.LEGAL.txt for bundled third-party licences.\nimport { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);` },
   logLevel: 'warning'
@@ -35,7 +37,7 @@ await build({
 // Vercel Function: the same server, self-contained, in api/ (the Vercel project's root directory is mcp/)
 await build({
   entryPoints: [path.join(HERE, 'src/vercel.js')], outfile: path.join(HERE, 'api/mcp.js'), bundle: true, platform: 'node', format: 'esm', target: 'node20',
-  minify: true, legalComments: 'linked', define: { __TWIN_COMMIT__: JSON.stringify(twin) },
+  minify: true, legalComments: 'linked', define: { __TWIN_COMMIT__: JSON.stringify(twin), __BUILD_ID__: JSON.stringify(build_id) },
   banner: { js: `// ARIEN MCP server ${pkg.version} for Vercel (twin models ${twin}). Built by mcp/build.mjs from src/vercel.js: do not edit.\nimport { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);` },
   logLevel: 'warning'
 });

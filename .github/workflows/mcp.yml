@@ -63,10 +63,10 @@ jobs:
       - run: npm ci
       - name: Wait for the deployment of this commit's model code
         run: |
-          want=$(git log -1 --format=%h -- ../src)
-          for i in $(seq 1 30); do
-            got=$(curl -fsS "$URL/healthz" | node -pe 'JSON.parse(require("fs").readFileSync(0)).twin' || true)
-            echo "deployed twin=$got, want $want"; [ "$got" = "$want" ] && exit 0; sleep 10
+          want=$(node scripts/source-hash.mjs)
+          for i in $(seq 1 36); do
+            got=$(curl -fsS "$URL/healthz" | node -pe 'JSON.parse(require("fs").readFileSync(0)).build' || true)
+            echo "deployed build=$got, want $want"; [ "$got" = "$want" ] && exit 0; sleep 10
           done; exit 1
       - name: Live tests against the deployed server
         run: ARIEN_LIVE=1 ARIEN_REMOTE_URL="$URL/mcp" npm run test:live

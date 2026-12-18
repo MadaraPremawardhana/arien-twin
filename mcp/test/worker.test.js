@@ -58,3 +58,13 @@ test('a busy Open-Meteo (HTTP 429) on the extra SNN-1 inputs is retried, then su
     assert.equal(d.models.length, 8, JSON.stringify([d.skipped, d.notes]));
   } finally { configure({ fetch: base }); }
 });
+
+test('a dropped connection to Open-Meteo is retried', { timeout: 30000 }, async () => {
+  const base = fixtureFetch(path.join(ROOT, 'test/fixtures'));
+  let drops = 0;
+  configure({ fetch: async (url) => { if (/geocoding-api/.test(String(url)) && drops < 1) { drops++; throw new TypeError('fetch failed'); } return base(url); } });
+  try {
+    const call = await (await rpc('tools/call', { name: 'arien_find_location', arguments: { query: 'Buckingham' } }, 9)).json();
+    assert.equal(drops, 1); assert.equal(call.result.structuredContent.candidates[0].name, 'Buckingham');
+  } finally { configure({ fetch: base }); }
+});
