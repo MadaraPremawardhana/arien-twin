@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "echo 'api/mcp.js is pre-built by build.mjs: nothing to install'",
+  "buildCommand": "",
+  "outputDirectory": "public",
+  "regions": ["lhr1"],
+  "functions": { "api/mcp.js": { "maxDuration": 60 } },
+  "rewrites": [
+    { "source": "/mcp", "destination": "/api/mcp?route=mcp" },
+    { "source": "/healthz", "destination": "/api/mcp?route=healthz" },
+    { "source": "/", "destination": "/api/mcp?route=root" }
+  ]
+}

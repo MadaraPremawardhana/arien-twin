@@ -29,7 +29,15 @@ ARIEN_MCP_ENTRY=../web/ai/arien-mcp.mjs npm test   # test the built file
 
 Rebuild the downloads after any change to the twin's model code. The `MCP server` GitHub workflow runs the tests whenever `mcp/` or the model files change.
 
-## Put it online (Cloudflare Worker)
+## Put it online for free (Vercel Hobby): the live setup
+
+claude.ai, the Claude mobile apps and ChatGPT need a public HTTPS address. The Vercel project imports this GitHub repository with **Root Directory `mcp`** and deploys on every push to `main`.
+- `api/mcp.js` is the server bundled by `npm run build` from `src/vercel.js`, and it is committed. Vercel installs and builds nothing.
+- `vercel.json` routes `/mcp`, `/healthz` and `/` to it, in the London region (`lhr1`).
+- **Limits:** Hobby is for personal, non-commercial use. It includes 4 hours of Active CPU, 360 GB-hours of memory and 1 million invocations a month. Past that, the team is paused, with no bill. A 12-month run uses under 0.6 s of CPU.
+- **When ARIEN trades:** move to Vercel Pro, or to the Cloudflare Worker below.
+
+## Put it online (Cloudflare Worker, paid alternative)
 
 claude.ai, the Claude mobile apps and ChatGPT can only reach a server with a public HTTPS address.
 

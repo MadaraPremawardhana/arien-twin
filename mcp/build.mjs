@@ -32,6 +32,14 @@ await build({
   logLevel: 'warning'
 });
 
+// Vercel Function: the same server, self-contained, in api/ (the Vercel project's root directory is mcp/)
+await build({
+  entryPoints: [path.join(HERE, 'src/vercel.js')], outfile: path.join(HERE, 'api/mcp.js'), bundle: true, platform: 'node', format: 'esm', target: 'node20',
+  minify: true, legalComments: 'linked', define: { __TWIN_COMMIT__: JSON.stringify(twin) },
+  banner: { js: `// ARIEN MCP server ${pkg.version} for Vercel (twin models ${twin}). Built by mcp/build.mjs from src/vercel.js: do not edit.\nimport { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);` },
+  logLevel: 'warning'
+});
+
 // Claude Desktop extension
 rmSync(STAGE, { recursive: true, force: true });
 mkdirSync(path.join(STAGE, 'server'), { recursive: true });

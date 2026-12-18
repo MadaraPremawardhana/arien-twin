@@ -14,7 +14,7 @@
   "scripts": {
     "start": "node src/node.js",
     "start:http": "node src/node.js --http",
-    "test": "node --test --test-concurrency=1 test/mcp.test.js test/worker.test.js",
+    "test": "node --test --test-concurrency=1 test/mcp.test.js test/worker.test.js test/vercel.test.js",
     "build": "node build.mjs",
     "deploy": "npx wrangler deploy",
     "test:live": "node --test --test-concurrency=1 test/live.test.js"
