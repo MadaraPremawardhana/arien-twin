@@ -1,0 +1,78 @@
+# Compares the latest SNN-1 run with the twin's own physics pathways (Kasten, Bálint, Karamov–Naumov, HDKR,
+# Real-World GHI, USM-1, seasonal rule) on the run's test systems: tools/snn/compare_physics.py.
+# Needs the secret HF_TOKEN (as Train SNN-1). Weather: Open-Meteo Historical Forecast with the twin's variables
+# and CAMS aerosol, about 1 hour paced on the free API (cached; OPEN_METEO_KEY removes the pacing).
+name: Compare SNN-1 with physics
+
+on:
+  push:
+    branches: [snn-train]
+    paths: [tools/snn/compare_physics.py, tools/snn/physics_compare.js, .github/workflows/snn-compare.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: snn-train
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Install (CPU PyTorch)
+        run: |
+          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet -r ml/arien-snn/requirements-train.txt
+      - name: Latest run
+        id: run
+        run: echo "dir=$(ls -d ml/runs/*/ | sort | tail -1 | sed 's:/$::')" >> "$GITHUB_OUTPUT"
+      - name: Download uk_pv (metadata, bad_data, 2023 and 2024)
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          python - <<'PY'
+          from huggingface_hub import snapshot_download
+          snapshot_download("openclimatefix/uk_pv", repo_type="dataset", local_dir="data/uk_pv",
+                            allow_patterns=["metadata.csv", "bad_data.csv", "30_minutely/year=2023/*", "30_minutely/year=2024/*"])
+          PY
+      - name: Restore SNN-1 weather cache
+        uses: actions/cache/restore@v4
+        with: { path: wx-cache, key: "snn-wx-${{ github.run_id }}", restore-keys: snn-wx- }
+      - name: Restore twin weather cache
+        uses: actions/cache/restore@v4
+        with: { path: twin-wx, key: "snn-twinwx-${{ github.run_id }}", restore-keys: snn-twinwx- }
+      - name: Compare
+        env:
+          OPEN_METEO_KEY: ${{ secrets.OPEN_METEO_KEY }}
+        run: |
+          KEY_ARG=""; [ -n "$OPEN_METEO_KEY" ] && KEY_ARG="--api-key $OPEN_METEO_KEY"
+          python tools/snn/compare_physics.py --run "${{ steps.run.outputs.dir }}" --data data/uk_pv \
+            --wx-cache wx-cache --twin-wx-cache twin-wx --out "${{ steps.run.outputs.dir }}/compare" $KEY_ARG
+      - name: Save twin weather cache
+        if: always()
+        uses: actions/cache/save@v4
+        with: { path: twin-wx, key: "snn-twinwx-${{ github.run_id }}" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: snn-compare-${{ github.run_id }}
+          path: ${{ steps.run.outputs.dir }}/compare/
+      - name: Commit the comparison (tables only; hourly outputs stay in the artifact)
+        run: |
+          D="${{ steps.run.outputs.dir }}/compare"
+          rm -f "$D"/phys_in_*.jsonl "$D"/phys_out_*.jsonl
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$D"
+          git commit -m "SNN-1 vs the twin's physics pathways on the test systems (run ${{ github.run_id }})"
+          git push origin HEAD:snn-train
