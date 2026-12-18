@@ -1,0 +1,38 @@
+MIT License
+
+Copyright (c) 2026 Madara Premawardhana
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+Scope
+
+This licence covers the files in this mcp/ folder: the ARIEN MCP server.
+
+It does not cover the ARIEN model code that the server imports from the
+repository's src/ folder (physics.js, weather.js, panels.js, snn.js,
+finance.js, snn-model.json, model-benchmark.json). That code is
+Copyright (c) 2026 Madara Premawardhana, all rights reserved, and is included
+in the built downloads (arien-mcp.mjs, arien.mcpb) only so that they run.
+You may use those downloads as provided, free of charge, to run the ARIEN MCP
+server with an MCP client.
+
+Third-party parts of the built downloads keep their own licences: the Model
+Context Protocol TypeScript SDK (MIT), zod (MIT), and the pvlib data grids
+inside snn-model.json (BSD-3-Clause). See arien-mcp.mjs.LEGAL.txt.
