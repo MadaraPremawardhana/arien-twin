@@ -15,6 +15,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 
 const LIVE = process.env.ARIEN_LIVE === '1';
+const REMOTE = process.env.ARIEN_REMOTE_URL || '';   // e.g. https://arien-mcp.vercel.app/mcp: test the deployed server instead
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ENTRY = process.env.ARIEN_MCP_ENTRY || path.join(ROOT, 'src/node.js');
 const env = { ...process.env }; delete env.ARIEN_WEATHER_FIXTURES; delete env.ARIEN_NOW;
@@ -30,6 +31,11 @@ const call = async (cl, name, args) => {
 
 before(async () => {
   if (!LIVE) return;
+  if (REMOTE) {
+    c = new Client({ name: 'arien-live-remote', version: '1' }); await c.connect(new StreamableHTTPClientTransport(new URL(REMOTE)));
+    h = new Client({ name: 'arien-live-remote-2', version: '1' }); await h.connect(new StreamableHTTPClientTransport(new URL(REMOTE)));
+    return;
+  }
   c = new Client({ name: 'arien-live', version: '1' });
   await c.connect(new StdioClientTransport({ command: process.execPath, args: [ENTRY], env, stderr: 'inherit' }));
   proc = spawn(process.execPath, [ENTRY, '--http'], { env: { ...env, PORT: '8798', HOST: '127.0.0.1' }, stdio: ['ignore', 'ignore', 'pipe'] });

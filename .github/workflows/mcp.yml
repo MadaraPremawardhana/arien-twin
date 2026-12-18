@@ -46,3 +46,27 @@ jobs:
           npx mcpb info ../web/ai/arien.mcpb
           mkdir -p /tmp/ext && npx mcpb unpack ../web/ai/arien.mcpb /tmp/ext
           ARIEN_LIVE=1 ARIEN_MCP_ENTRY=/tmp/ext/server/index.mjs node --test test/live.test.js
+
+  deployed:
+    # The online server (Vercel, deploys from main): waits for the deployment that carries this commit's model code,
+    # then runs the live tests against https://arien-mcp.vercel.app/mcp through the real MCP client.
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: test
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: mcp } }
+    env: { URL: 'https://arien-mcp.vercel.app' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 50 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: mcp/package-lock.json }
+      - run: npm ci
+      - name: Wait for the deployment of this commit's model code
+        run: |
+          want=$(git log -1 --format=%h -- ../src)
+          for i in $(seq 1 30); do
+            got=$(curl -fsS "$URL/healthz" | node -pe 'JSON.parse(require("fs").readFileSync(0)).twin' || true)
+            echo "deployed twin=$got, want $want"; [ "$got" = "$want" ] && exit 0; sleep 10
+          done; exit 1
+      - name: Live tests against the deployed server
+        run: ARIEN_LIVE=1 ARIEN_REMOTE_URL="$URL/mcp" npm run test:live
