@@ -4,6 +4,12 @@ Browser digital twin of rooftop PV for [ARIEN](https://arien.base44.app/): a Ces
 
 **Live site:** https://madarapremawardhana.github.io/arien-twin/ (planner: `…/#design`, dashboard: `…/#dashboard`)
 
+## Use ARIEN in AI assistants (MCP)
+
+`mcp/` is an MCP server that lets Claude, ChatGPT, Cursor, VS Code and other AI assistants call the twin's models: 7-day forecast, yearly yield and savings, battery and inverter sizing, and model comparison. It runs this repository's `src/` model code.
+- **User guide and downloads:** https://madarapremawardhana.github.io/arien-twin/web/ai/ (Claude Desktop extension `arien.mcpb`, one-file server `arien-mcp.mjs`).
+- **Developer notes, tests and putting it online:** `mcp/README.md`.
+
 ## User and Developer modes
 
 The twin has two modes. **Alt+M** switches between them anywhere in the app; so does the switch at the bottom of the rail (*User mode* / *Dev mode*). Both start on **Home**, the 3D twin. Each view has a counterpart: the developer Dashboard and the user's My plan swap when the mode changes; Home and Design stay. (In the code, user mode is `state.mode === 'customer'`.)

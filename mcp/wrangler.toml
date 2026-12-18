@@ -1,0 +1,24 @@
+# ARIEN MCP server on Cloudflare Workers: the public endpoint for claude.ai custom connectors and ChatGPT apps.
+#   npx wrangler login
+#   npx wrangler secret put OPEN_METEO_API_KEY      # before any commercial use
+#   npx wrangler deploy                             # → https://arien-mcp.<your-subdomain>.workers.dev/mcp
+# Needs the Workers Paid plan ($5/month): a 12-month run uses a few hundred ms of CPU; the Free plan allows 10 ms.
+name = "arien-mcp"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[define]
+__TWIN_COMMIT__ = '"9d350c8"'
+
+[vars]
+# Tool calls per client IP per hour, per Worker instance. claude.ai and ChatGPT call from their providers' shared
+# addresses, so this is a guard against floods, not a per-user quota. Set a Workers spending limit as well.
+ARIEN_RATE_LIMIT = "1000"
+# ARIEN_ALLOWED_HOSTS = "arien-mcp.<your-subdomain>.workers.dev"
+
+[limits]
+cpu_ms = 30000
+
+[observability]
+enabled = true

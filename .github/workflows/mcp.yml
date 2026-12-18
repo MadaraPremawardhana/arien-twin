@@ -1,0 +1,48 @@
+# Tests the ARIEN MCP server (mcp/) whenever it, or the twin's model code it runs (src/), changes.
+# Builds web/ai/arien-mcp.mjs and arien.mcpb and runs the same tests against the built file.
+name: MCP server
+on:
+  push:
+    branches: [main]
+    paths: ['mcp/**', 'src/physics.js', 'src/weather.js', 'src/panels.js', 'src/snn.js', 'src/finance.js', 'src/*.json', '.github/workflows/mcp.yml']
+  pull_request:
+    paths: ['mcp/**', 'src/physics.js', 'src/weather.js', 'src/panels.js', 'src/snn.js', 'src/finance.js', 'src/*.json', '.github/workflows/mcp.yml']
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: mcp } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 50 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: mcp/package-lock.json }
+      - run: sudo apt-get install -y librsvg2-bin
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Test the built one-file server
+        run: ARIEN_MCP_ENTRY=../web/ai/arien-mcp.mjs npm test
+
+  live:
+    # The same server against the real Open-Meteo services (about 25 calls per run), from source and from the built file.
+    needs: test
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: mcp } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 50 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: mcp/package-lock.json }
+      - run: sudo apt-get install -y librsvg2-bin
+      - run: npm ci
+      - name: Live weather, from source
+        run: ARIEN_LIVE=1 npm run test:live
+      - run: npm run build
+      - name: Live weather, built one-file server
+        run: ARIEN_LIVE=1 ARIEN_MCP_ENTRY=../web/ai/arien-mcp.mjs npm run test:live
+      - name: Claude Desktop extension is valid and unpacks to a working server
+        run: |
+          npx mcpb info ../web/ai/arien.mcpb
+          mkdir -p /tmp/ext && npx mcpb unpack ../web/ai/arien.mcpb /tmp/ext
+          ARIEN_LIVE=1 ARIEN_MCP_ENTRY=/tmp/ext/server/index.mjs node --test test/live.test.js

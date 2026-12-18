@@ -15,6 +15,7 @@ const run = {
   reset: () => import('./authpages.js').then(m => m.startReset()),
   twin: () => import('./twinhost.js').then(m => m.startTwinHost('design')),
   dashboard: () => import('./twinhost.js').then(m => m.startTwinHost('dashboard')),
-  settings: () => import('./settings.js').then(m => m.startSettings())
+  settings: () => import('./settings.js').then(m => m.startSettings()),
+  ai: () => import('./ai.js').then(m => m.startAi())
 }[page];
 if (run) run().catch(e => console.error(e));

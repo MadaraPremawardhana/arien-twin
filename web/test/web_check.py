@@ -383,7 +383,7 @@ with sync_playwright() as p:
     m = page.evaluate('() => ({ btn: !!document.querySelector("#menu-btn").offsetParent, links: !!document.querySelector(".nav-links").offsetParent, overflow: document.documentElement.scrollWidth - innerWidth })')
     page.click('#menu-btn'); settle(page, '() => !document.querySelector("#mobile-menu").hidden')
     items = page.evaluate('() => [...document.querySelectorAll("#mobile-menu .mm-item")].filter(e => e.offsetParent).map(e => e.textContent)')
-    check('phone: menu button, no sideways scroll, menu lists the pages and Log in / Register', m['btn'] and not m['links'] and m['overflow'] <= 0 and items == ['How it works', "Who it's for", 'Pricing', 'Log in', 'Register'], json.dumps([m, items]))
+    check('phone: menu button, no sideways scroll, menu lists the pages and Log in / Register', m['btn'] and not m['links'] and m['overflow'] <= 0 and items == ['How it works', "Who it's for", 'Pricing', 'AI assistants', 'Log in', 'Register'], json.dumps([m, items]))
     page.screenshot(path=str(OUT / '09-phone-menu.png'))
     ctx.close()
     ctx, page, logs = new_page(b, be, width=721, height=904, fixed=datetime(2026, 11, 16, 12, 30, tzinfo=timezone.utc))
@@ -391,6 +391,34 @@ with sync_playwright() as p:
     page.screenshot(path=str(OUT / '10-home-721.png'))
     for slug in ['accuracy', 'privacy', 'register', 'forgot-password', 'reset-password', 'contact']:
         page.goto(SITE + slug + '/'); page.wait_for_timeout(1000 * 0.5); page.screenshot(path=str(OUT / f'11-{slug}.png'))
+    ctx.close()
+
+    # ---------- 9. AI assistants page (ai/): downloads, the online address from config.js, phone layout
+    ctx, page, logs = new_page(b, be)
+    page.goto(SITE + 'ai/'); settle(page, '() => document.querySelectorAll(".doc-copy").length > 0')
+    st = page.evaluate("""async () => {
+      const get = async f => { const r = await fetch(f); return [r.status, (await r.arrayBuffer()).byteLength]; };
+      return { mcpb: await get('arien.mcpb'), mjs: await get('arien-mcp.mjs'),
+        pending: [...document.querySelectorAll('[data-remote-pending]')].filter(e => !e.hidden).length,
+        live: [...document.querySelectorAll('[data-remote-live]')].filter(e => !e.hidden).length,
+        copies: document.querySelectorAll('.doc-copy').length,
+        navLink: !!document.querySelector('.nav-links a[href="../ai/"]'), footLink: !!document.querySelector('footer a[href="../ai/"]') }; }""")
+    check('AI page: both downloads served, "not live yet" notes while mcpUrl is empty, no copy button on the placeholder address, nav and footer links',
+          st['mcpb'][0] == 200 and st['mcpb'][1] > 100000 and st['mjs'][0] == 200 and st['mjs'][1] > 300000 and st['pending'] == 3 and st['live'] == 0 and st['copies'] == 3 and st['navLink'] and st['footLink'], json.dumps(st))
+    ctx.route('**/config.js*', lambda r: r.fulfill(status=200, body=(WEB / 'config.js').read_text().replace("mcpUrl: ''", "mcpUrl: 'https://arien-mcp.example.workers.dev/mcp'"), headers={'content-type': 'text/javascript'}))
+    page.goto(SITE + 'ai/'); settle(page, '() => document.querySelectorAll(".doc-copy").length > 3')
+    st = page.evaluate("""() => ({ urls: [...new Set([...document.querySelectorAll('[data-mcp-url]')].map(e => e.textContent))],
+      pending: [...document.querySelectorAll('[data-remote-pending]')].filter(e => !e.hidden).length, live: [...document.querySelectorAll('[data-remote-live]')].filter(e => !e.hidden).length,
+      copies: document.querySelectorAll('.doc-copy').length })""")
+    check('AI page with mcpUrl set: the address everywhere, notes hidden, copy buttons on it',
+          st['urls'] == ['https://arien-mcp.example.workers.dev/mcp'] and st['pending'] == 0 and st['live'] == 1 and st['copies'] == 6, json.dumps(st))
+    check('AI page: no page errors', not [l for l in logs if 'PAGEERROR' in l], json.dumps(logs[:3]))
+    ctx.close()
+    ctx, page, logs = new_page(b, be, width=390, height=844)
+    page.goto(SITE + 'ai/'); settle(page, '() => document.querySelectorAll(".doc-copy").length > 0')
+    ov = page.evaluate('() => document.documentElement.scrollWidth - innerWidth')
+    check('AI page on a phone: no sideways scroll', ov <= 0, str(ov))
+    page.screenshot(path=str(OUT / '12-ai-phone.png'))
     ctx.close()
     b.close()
 fails = [k for k, v in results.items() if not v]
