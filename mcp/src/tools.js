@@ -115,7 +115,7 @@ export function registerTools(server) {
     if (pa) { times = pa.times; ac = pa.ac; engine = 'ARIEN Plane A forecasting service'; }
     else {
       const r = await E.simulate(series, sys, [model]);
-      if (r.skipped[model]) throw new UserError(r.skipped[model]);
+      if (r.skipped[model]) throw new UserError([r.skipped[model], ...notes].join(' '));
       ac = r.ac[model];
     }
     const now = E.now();
@@ -157,7 +157,7 @@ export function registerTools(server) {
     const sys = resolveSystem(a), model = a.model || E.DEFAULT_MODEL;
     const { series, notes } = await E.getWeather('year', sys.lat, sys.lon, { usm: model === 'usm1', snn: model === 'snn1' });
     const r = await E.simulate(series, sys, [model]);
-    if (r.skipped[model]) throw new UserError(r.skipped[model]);
+    if (r.skipped[model]) throw new UserError([r.skipped[model], ...notes].join(' '));
     const ac = r.ac[model], dc = r.dc[model];
     const months = new Array(12).fill(0);
     r.times.forEach((t, i) => { months[new Date(t - H / 2 + E.offsetAt(series, t)).getUTCMonth()] += ac[i]; });

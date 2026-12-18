@@ -81,7 +81,7 @@ test('live: a year of ERA5: UK and Spain specific yields in the expected ranges'
 
 test('live: compare all models (UK, year) and size a battery (over HTTP)', { skip: !LIVE, ...T }, async () => {
   const cm = await call(c, 'arien_compare_models', { ...UK, horizon: 'year' });
-  assert.equal(cm.models.length, 8, JSON.stringify(cm.skipped));
+  assert.equal(cm.models.length, 8, JSON.stringify([cm.skipped, cm.notes]));
   const k = Object.fromEntries(cm.models.map(m => [m.key, m.kwh]));
   assert.ok(k.balint > k.kasten, 'Bálint over-predicts against Kasten, as in the benchmark');
   console.log('  ' + cm.models.map(m => `${m.key} ${m.kwh}`).join(' | '));

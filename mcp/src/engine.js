@@ -80,9 +80,26 @@ export async function getWeather(mode, lat, lon, needs = {}) {
     if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
   }
   const s = hit.series, notes = [];
-  if (needs.usm && !s.usm) { const r = await WX.ensureUsm(s, doFetch); if (!r.ok) notes.push('USM-1: ' + r.why); }
-  if (needs.snn && !s.snnInputs) { const r = await WX.ensureSnn(s, doFetch); if (!r.ok) notes.push('SNN-1: ' + r.why); }
+  if (needs.usm && !s.usm) await ensureExtra('USM-1', () => s.usm, (f) => WX.ensureUsm(s, f), notes);
+  if (needs.snn && !s.snnInputs) await ensureExtra('SNN-1', () => s.snnInputs, (f) => WX.ensureSnn(s, f), notes);
   return { series: s, notes };
+}
+
+/**
+ * Fetch an experimental model's extra inputs, retrying twice when Open-Meteo is busy (HTTP 429/5xx or a network
+ * error): the free API limits calls per minute, and a 12-month request of extra variables counts as many calls.
+ */
+async function ensureExtra(label, have, run, notes) {
+  let last = null;
+  const f = async (...a) => { try { const r = await doFetch(...a); last = r.status; return r; } catch (e) { last = 'network'; throw e; } };
+  for (const wait of [0, 4000, 12000]) {
+    if (wait) await new Promise(res => setTimeout(res, wait));
+    const r = await run(f);
+    if (r.ok || have()) return;
+    const busy = last === 'network' || last === 429 || (last >= 500 && last < 600);
+    if (!busy) { notes.push(`${label}: ${r.why}`); return; }
+  }
+  notes.push(`${label}: Open-Meteo was busy (${last === 'network' ? 'no connection' : 'HTTP ' + last}); try again in a minute.`);
 }
 
 export const geocode = (name) => WX.geocode(name, doFetch);

@@ -46,3 +46,15 @@ test('HTTP edges: health, CORS preflight, 404, 405, token, bad JSON, host list',
   assert.equal(bad.status, 400);
   assert.equal((await rpc('tools/list', {}, 7, { ...env, ARIEN_ALLOWED_HOSTS: 'mcp.arien.example' })).status, 403);
 });
+
+test('a busy Open-Meteo (HTTP 429) on the extra SNN-1 inputs is retried, then succeeds', { timeout: 30000 }, async () => {
+  const base = fixtureFetch(path.join(ROOT, 'test/fixtures'));
+  let refused = 0;
+  configure({ fetch: async (url) => { if (/cloud_cover_low/.test(String(url)) && /archive-api/.test(String(url)) && refused < 1) { refused++; return new Response('{"error":true,"reason":"Too many requests"}', { status: 429 }); } return base(url); } });
+  try {
+    const call = await (await rpc('tools/call', { name: 'arien_compare_models', arguments: { latitude: 51.99564, longitude: -0.99063, kwp: 5.16, horizon: 'year' } }, 8)).json();
+    const d = call.result.structuredContent;
+    assert.equal(refused, 1);
+    assert.equal(d.models.length, 8, JSON.stringify([d.skipped, d.notes]));
+  } finally { configure({ fetch: base }); }
+});
