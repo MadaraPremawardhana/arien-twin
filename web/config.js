@@ -12,6 +12,6 @@ window.ARIEN_CONFIG = {
   contactEmail: 'madarapremawardana@gmail.com',
   // The digital twin this site embeds. Its origin must be listed in the twin's src/account.js (PARENTS) and vice versa.
   twinUrl: 'https://madarapremawardhana.github.io/arien-twin/',
-  // The online ARIEN MCP server (Cloudflare Worker in mcp/), shown on the AI assistants page. Empty until deployed.
-  mcpUrl: ''
+  // The online ARIEN MCP server (Vercel project arien-mcp, deployed from mcp/ on every push to main), shown on the AI assistants page.
+  mcpUrl: 'https://arien-mcp.vercel.app/mcp'
 };

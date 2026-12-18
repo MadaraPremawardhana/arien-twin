@@ -31,6 +31,8 @@ Rebuild the downloads after any change to the twin's model code. The `MCP server
 
 ## Put it online for free (Vercel Hobby): the live setup
 
+**Live:** https://arien-mcp.vercel.app/mcp (health: `/healthz`). Vercel project `arien-mcp` on the founder's Hobby account. The `deployed` CI job runs the live tests against it after every push that changes the server.
+
 claude.ai, the Claude mobile apps and ChatGPT need a public HTTPS address. The Vercel project imports this GitHub repository with **Root Directory `mcp`** and deploys on every push to `main`.
 - `api/mcp.js` is the server bundled by `npm run build` from `src/vercel.js`, and it is committed. Vercel installs and builds nothing.
 - `vercel.json` routes `/mcp`, `/healthz` and `/` to it, in the London region (`lhr1`).

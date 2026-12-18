@@ -395,6 +395,7 @@ with sync_playwright() as p:
 
     # ---------- 9. AI assistants page (ai/): downloads, the online address from config.js, phone layout
     ctx, page, logs = new_page(b, be)
+    ctx.route('**/config.js*', lambda r: r.fulfill(status=200, body=re.sub(r"mcpUrl: '[^']*'", "mcpUrl: ''", (WEB / 'config.js').read_text()), headers={'content-type': 'text/javascript'}))
     page.goto(SITE + 'ai/'); settle(page, '() => document.querySelectorAll(".doc-copy").length > 0')
     st = page.evaluate("""async () => {
       const get = async f => { const r = await fetch(f); return [r.status, (await r.arrayBuffer()).byteLength]; };
@@ -405,7 +406,7 @@ with sync_playwright() as p:
         navLink: !!document.querySelector('.nav-links a[href="../ai/"]'), footLink: !!document.querySelector('footer a[href="../ai/"]') }; }""")
     check('AI page: both downloads served, "not live yet" notes while mcpUrl is empty, no copy button on the placeholder address, nav and footer links',
           st['mcpb'][0] == 200 and st['mcpb'][1] > 100000 and st['mjs'][0] == 200 and st['mjs'][1] > 300000 and st['pending'] == 3 and st['live'] == 0 and st['copies'] == 3 and st['navLink'] and st['footLink'], json.dumps(st))
-    ctx.route('**/config.js*', lambda r: r.fulfill(status=200, body=(WEB / 'config.js').read_text().replace("mcpUrl: ''", "mcpUrl: 'https://arien-mcp.example.workers.dev/mcp'"), headers={'content-type': 'text/javascript'}))
+    ctx.route('**/config.js*', lambda r: r.fulfill(status=200, body=re.sub(r"mcpUrl: '[^']*'", "mcpUrl: 'https://arien-mcp.example.workers.dev/mcp'", (WEB / 'config.js').read_text()), headers={'content-type': 'text/javascript'}))
     page.goto(SITE + 'ai/'); settle(page, '() => document.querySelectorAll(".doc-copy").length > 3')
     st = page.evaluate("""() => ({ urls: [...new Set([...document.querySelectorAll('[data-mcp-url]')].map(e => e.textContent))],
       pending: [...document.querySelectorAll('[data-remote-pending]')].filter(e => !e.hidden).length, live: [...document.querySelectorAll('[data-remote-live]')].filter(e => !e.hidden).length,
