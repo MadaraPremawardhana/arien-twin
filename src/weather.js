@@ -263,8 +263,18 @@
     return (t - times[lo] < times[hi] - t) ? lo : hi;
   }
   /** Circular interpolation for wind direction */
+  /** lerpAt(times, arr.map(fn), t) without mapping the whole array: fn is applied to the two neighbours only (same result) */
+  function lerpFnAt(times, arr, t, fn) {
+    const n = times.length; if (!n) return NaN;
+    if (t <= times[0]) return fn(arr[0]); if (t >= times[n - 1]) return fn(arr[n - 1]);
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (times[m] <= t) lo = m; else hi = m; }
+    const f = (t - times[lo]) / (times[hi] - times[lo]), a = fn(arr[lo]), b = fn(arr[hi]);
+    return a + (b - a) * f;
+  }
+  const SIN_DEG = a => Math.sin(a * Math.PI / 180), COS_DEG = a => Math.cos(a * Math.PI / 180), NULL0 = v => (v == null ? 0 : v);
   function lerpAngleAt(times, arr, t) {
-    const s = lerpAt(times, arr.map(a => Math.sin(a * Math.PI / 180)), t), c = lerpAt(times, arr.map(a => Math.cos(a * Math.PI / 180)), t);
+    const s = lerpFnAt(times, arr, t, SIN_DEG), c = lerpFnAt(times, arr, t, COS_DEG);
     return (Math.atan2(s, c) * 180 / Math.PI + 360) % 360;
   }
 
@@ -283,7 +293,7 @@
       const ug = Math.max(0, ukt * Eh), ud = ug * ukd;
       usm = { ghi: ug, dhi: ud, dni: sun.alt > 0.02 ? (ug - ud) / Math.sin(sun.alt) : 0, albedo: lerpAt(s.mid, s.usm.albedo, t) };
     }
-    const layers = s.cL && s.cM && s.cH ? [s.cL, s.cM, s.cH].map(a => lerpAt(s.time, a.map(v => v == null ? 0 : v), t)) : null;
+    const layers = s.cL && s.cM && s.cH ? [s.cL, s.cM, s.cH].map(a => lerpFnAt(s.time, a, t, NULL0)) : null;
     return {
       src: s, usm, layers,
       t, sun, N: Math.max(0, Math.min(1, lerpAt(s.time, s.cloud, t) / 100)),
