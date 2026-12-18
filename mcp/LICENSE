@@ -20,19 +20,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
---------------------------------------------------------------------------------
-Scope
-
-This licence covers the files in this mcp/ folder: the ARIEN MCP server.
-
-It does not cover the ARIEN model code that the server imports from the
-repository's src/ folder (physics.js, weather.js, panels.js, snn.js,
-finance.js, snn-model.json, model-benchmark.json). That code is
-Copyright (c) 2026 Madara Premawardhana, all rights reserved, and is included
-in the built downloads (arien-mcp.mjs, arien.mcpb) only so that they run.
-You may use those downloads as provided, free of charge, to run the ARIEN MCP
-server with an MCP client.
-
-Third-party parts of the built downloads keep their own licences: the Model
-Context Protocol TypeScript SDK (MIT), zod (MIT), and the pvlib data grids
-inside snn-model.json (BSD-3-Clause). See arien-mcp.mjs.LEGAL.txt.
+This folder is part of the arien-twin repository, which is MIT-licensed as a whole
+(see ../LICENSE, including the notes on third-party material). The built downloads
+(web/ai/arien-mcp.mjs, arien.mcpb) also contain the MCP TypeScript SDK (MIT) and zod
+(MIT); see arien-mcp.mjs.LEGAL.txt.

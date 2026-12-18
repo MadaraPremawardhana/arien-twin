@@ -347,3 +347,7 @@ tools/fetch_weather.py fills the weather-data branch (run by the workflow)
 - The planner's satellite layer is Esri World Imagery. Esri's terms require an ArcGIS account and API key for commercial apps; OpenStreetMap Nominatim allows light use only (1 request a second, no autocomplete). Both need replacing or licensing before a commercial launch.
 - Flush roof rows are placed on one plane in the planner (each row higher than the one in front). On the 3D tiles each row is dropped onto the roof under it.
 - Est. yield uses coarser shading cells (3 × 6 per panel) and reuses shading for sun positions within about 1.5°; energy differed from a full-cell run without reuse by 0.07–0.17% in three test scenes (open roof, tall tree close by, racked rows).
+
+## Licence
+
+MIT, © 2026 Madara Premawardhana (see `LICENSE`). Third-party data and libraries keep their own licences: pvlib data grids (BSD-3-Clause), SNN-1 training data `uk_pv` (CC BY 4.0, credit Sheffield Solar and Open Climate Fix), Open-Meteo weather (CC BY 4.0; the free API is non-commercial), and the bundled libraries listed in the `*.LEGAL.txt` files.

@@ -25,7 +25,7 @@ await build({
   entryPoints: [path.join(HERE, 'src/node.js')], outfile: file, bundle: true, platform: 'node', format: 'esm', target: 'node20',
   minify: true, legalComments: 'linked', define: { __TWIN_COMMIT__: JSON.stringify(twin) },
   // The twin's modules are CommonJS; snn.js may require('zlib'). Give the ES module bundle a real require().
-  banner: { js: `// ARIEN MCP server ${pkg.version} (twin models ${twin}). https://madarapremawardhana.github.io/arien-twin/web/ai/\n// Server code: MIT. ARIEN model code (arien-twin/src): (c) 2026 Madara Premawardhana, all rights reserved. See mcp/LICENSE.\nimport { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);` },
+  banner: { js: `// ARIEN MCP server ${pkg.version} (twin models ${twin}). https://madarapremawardhana.github.io/arien-twin/web/ai/\n// (c) 2026 Madara Premawardhana. MIT licence. See arien-mcp.mjs.LEGAL.txt for bundled third-party licences.\nimport { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);` },
   logLevel: 'warning'
 });
 
@@ -47,7 +47,7 @@ const manifest = {
   homepage: 'https://madarapremawardhana.github.io/arien-twin/web/',
   documentation: 'https://madarapremawardhana.github.io/arien-twin/web/ai/',
   repository: { type: 'git', url: 'https://github.com/MadaraPremawardhana/arien-twin' },
-  license: 'SEE LICENSE IN LICENSE',
+  license: 'MIT',
   icon: 'icon.png',
   server: { type: 'node', entry_point: 'server/index.mjs',
     mcp_config: { command: 'node', args: ['${__dirname}/server/index.mjs'], env: { OPEN_METEO_API_KEY: '${user_config.open_meteo_api_key}' } } },

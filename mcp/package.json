@@ -2,7 +2,7 @@
   "name": "arien-mcp",
   "version": "0.2.0",
   "description": "ARIEN solar digital twin as an MCP server for Claude, ChatGPT and other AI assistants",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "bin": {

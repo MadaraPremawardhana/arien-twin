@@ -56,5 +56,5 @@ The server also runs anywhere Node 20+ runs: `node web/ai/arien-mcp.mjs --http` 
 
 - Every tool stays read-only. Account tools, such as the Base44 SolarSite, would need OAuth first.
 - Physics assumptions belong to PV Science. Change the twin's `src/`, never a copy here.
-- Licence: the server code in `mcp/` is MIT (see `LICENSE`). The ARIEN model code it imports from `src/` is not: it stays all rights reserved and is in the downloads only so they run.
+- Licence: MIT, like the rest of the repository (`LICENSE`, `../LICENSE`).
 - Weather from Open-Meteo.com (CC BY 4.0) is credited in every answer. SNN-1 uses `uk_pv` (Sheffield Solar and Open Climate Fix, CC BY 4.0). The MCP SDK and zod are MIT.
