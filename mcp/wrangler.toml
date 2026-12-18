@@ -9,7 +9,7 @@ compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
 [define]
-__TWIN_COMMIT__ = '"9d350c8"'
+__TWIN_COMMIT__ = '"96f73f1"'
 
 [vars]
 # Tool calls per client IP per hour, per Worker instance. claude.ai and ChatGPT call from their providers' shared

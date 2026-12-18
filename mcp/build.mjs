@@ -19,6 +19,9 @@ const pkg = JSON.parse(readFileSync(path.join(HERE, 'package.json'), 'utf8'));
 // The last commit that changed the twin's model code: the bundle runs exactly that code.
 const twin = execFileSync('git', ['log', '-1', '--format=%h', '--', '../src'], { cwd: HERE }).toString().trim() || 'source';
 
+// Keep the Worker's stamp in step (wrangler.toml [define])
+const wt = path.join(HERE, 'wrangler.toml');
+writeFileSync(wt, readFileSync(wt, 'utf8').replace(/__TWIN_COMMIT__ = .*/, `__TWIN_COMMIT__ = '"${twin}"'`));
 mkdirSync(OUT, { recursive: true });
 const file = path.join(OUT, 'arien-mcp.mjs');
 await build({
