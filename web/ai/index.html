@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en" data-root="../" data-phase="day" data-auth="out">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Use Arien in AI assistants · Arien</title>
+<meta name="description" content="Physics-based digital twins for short-term solar forecasting. Point Arien at your roof and get a working forecast in two minutes — no data, no install, no card.">
+<meta property="og:title" content="Use Arien in AI assistants · Arien">
+<meta property="og:description" content="Physics-based digital twins for short-term solar forecasting. Point Arien at your roof and get a working forecast in two minutes — no data, no install, no card.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#16132B">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<script>(function(){var d=document.documentElement,g=function(k){try{return localStorage.getItem(k)}catch(e){return null}};try{var u=new URL(location.href),t=u.searchParams.get('access_token'),f=/^#(.*&)?access_token=/.test(u.hash)?new URLSearchParams(u.hash.slice(1)):null;if(f){t=f.get('access_token');u.hash=''}if(t){try{localStorage.setItem('base44_access_token',t)}catch(e){}}if(t||u.searchParams.has('is_new_user')){u.searchParams.delete('access_token');u.searchParams.delete('is_new_user');history.replaceState(null,'',u.pathname+u.search+u.hash)}if(t){var r=null;try{r=sessionStorage.getItem('arien:after-login');sessionStorage.removeItem('arien:after-login')}catch(e){}if(r&&/^[a-z][a-z0-9-]*\/(\?[^#]*)?$/i.test(r)){location.replace(d.dataset.root+r);return}}}catch(e){}var a=!!g('base44_access_token');d.dataset.auth=a?'in':'out';var h=new Date().getHours(),p=h>=5&&h<8?'dawn':h>=8&&h<17?'day':h>=17&&h<20?'dusk':'night',m=g('arien:theme');try{var c=JSON.parse(g('arien:phase')||'null');if(c&&Date.now()-c.t<18e5)p=c.phase}catch(e){}d.dataset.phase=m==='day'||m==='night'?m:p})();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&amp;family=Manrope:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap">
+<link rel="stylesheet" href="../assets/site.css?v=1497b939">
+</head>
+<body data-page="ai">
+<div class="st">
+<header class="nav">
+<div class="nav-in"><a class="brand" aria-label="Arien home" href="../"><svg class="mark" viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="7.5" fill="#F2A516"></circle><g stroke="#0E2238" stroke-width="2" stroke-linecap="round"><path d="M16 2v4M16 26v4M2 16h4M26 16h4M6 6l2.8 2.8M23.2 23.2 26 26M26 6l-2.8 2.8M8.8 23.2 6 26"></path></g></svg> Arien</a>
+<nav class="nav-links" aria-label="Primary"><a href="../#how">How it works</a><a href="../#who">Who it's for</a><a href="../#pricing">Pricing</a><a href="../ai/">AI assistants</a></nav>
+<div class="nav-right">
+<div class="seg when-in" role="tablist" aria-label="View"><a class="seg-btn" href="../">Home</a><a class="seg-btn" href="../dashboard/" data-app-view="dashboard">Dashboard</a></div>
+<a class="btn btn-sun dt-btn when-in" href="../twin/" data-app-view="design">Open Digital Twin</a>
+<div class="when-in" id="account" style="position: relative;"><button class="avatar" id="avatar" aria-label="Account menu" aria-haspopup="menu" aria-expanded="false">·</button>
+<div class="acct-menu" id="acct-menu" role="menu" hidden><div class="acct-head"><div class="acct-name" id="acct-name">Account</div><div class="acct-email" id="acct-email"></div></div>
+<a role="menuitem" href="../#pricing">Manage plan</a><a role="menuitem" href="../dashboard/" data-app-view="dashboard">Dashboard</a><a role="menuitem" href="../settings/">Settings</a><button role="menuitem" data-signout>Sign out</button></div></div>
+<a class="btn btn-ghost dt-btn when-out" href="../login/">Log in</a><a class="btn btn-sun dt-btn when-out" href="../register/">Register</a>
+<button class="menu-btn" id="menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="20" y1="12" y2="12"></line><line x1="4" x2="20" y1="6" y2="6"></line><line x1="4" x2="20" y1="18" y2="18"></line></svg></button>
+</div></div>
+<nav class="mobile-menu" id="mobile-menu" aria-label="Site navigation" hidden>
+<a class="mm-item" href="../#how">How it works</a><a class="mm-item" href="../#who">Who it's for</a><a class="mm-item" href="../#pricing">Pricing</a><a class="mm-item" href="../ai/">AI assistants</a>
+<a class="mm-item when-in" href="../dashboard/" data-app-view="dashboard">Dashboard</a><a class="mm-item mm-btn when-in" href="../twin/" data-app-view="design">Open Digital Twin</a><a class="mm-item when-in" href="../settings/">Settings</a><button class="mm-item when-in" data-signout>Sign out</button>
+<a class="mm-item mm-btn when-out" href="../login/">Log in</a><a class="mm-item mm-btn when-out" href="../register/">Register</a>
+</nav>
+</header>
+<section class="wrap doc" style="padding-top: 56px; padding-bottom: 80px;"><div class="doc-in">
+<span class="eyebrow">AI assistants</span>
+<h1 style="font-size: 36px; margin-top: 10px;">Use Arien in Claude, ChatGPT and other AI assistants</h1>
+<p class="doc-lead">Arien works as an <b>MCP server</b>. MCP (Model Context Protocol) is the open standard that AI assistants use to call outside tools. Once you connect Arien, just ask your assistant about a roof. It runs the same physics models as the Arien digital twin and answers with real figures: this week's forecast, the year's yield, savings, and whether a battery is worth it.</p>
+
+<div class="doc-try">
+<span>Try asking</span>
+<q>How much will a 4 kWp south-facing roof in Buckingham make this week, and when should I run the washing machine?</q>
+<q>I have 12 panels at 30° facing south-west near Leeds. What will they make in a year and how long is the payback?</q>
+<q>Is a battery worth it for a 5 kWp system in Bristol if I use 3,200 kWh a year?</q>
+<q>Compare all of Arien's models for a 6 kWp roof in Oxford over the last year.</q>
+</div>
+
+<nav class="card doc-toc" aria-label="On this page"><b>On this page</b>
+<a href="#setup">Connect your assistant</a><a href="#tools">What it can do</a><a href="#inputs">What to tell it</a><a href="#models">Models and accuracy</a><a href="#limits">Limits</a><a href="#privacy">Privacy and data</a><a href="#troubleshooting">Troubleshooting</a><a href="#developers">For developers</a>
+</nav>
+
+<h2 id="setup" class="doc-h2">Connect your assistant</h2>
+<p class="doc-p">There are two ways to connect. <b>On your computer</b>, Arien runs locally inside Claude Desktop, Claude Code, Cursor or VS Code: nothing to sign up for. <b>Online</b>, it's a web address that claude.ai, the Claude mobile app and ChatGPT connect to.</p>
+
+<div class="doc-grid">
+<div class="card doc-card" id="claude-desktop"><span class="tag">On your computer · easiest</span><h3>Claude Desktop</h3>
+<ol>
+<li>Download the Arien extension: <a class="btn btn-primary btn-sm" href="arien.mcpb" download>Download arien.mcpb</a></li>
+<li>Double-click the file. Claude Desktop opens it. Click <b>Install</b>.<br><span class="doc-note">If double-clicking doesn't work: in Claude Desktop go to <b>Settings → Extensions</b> (in newer versions, <b>Settings → Desktop app → Extensions</b>), then <b>Advanced settings → Install Extension…</b> and choose the file.</span></li>
+<li>Start a new chat and ask about a roof. Claude asks the first time it uses an Arien tool.</li>
+</ol>
+<p class="doc-note">You don't need to install Node.js: Claude Desktop includes it. The extension's only setting is an Open-Meteo key, which you need only for commercial use (see <a href="#limits">Limits</a>).</p>
+</div>
+
+<div class="card doc-card" id="claude-code"><span class="tag">On your computer · developers</span><h3>Claude Code</h3>
+<ol>
+<li>Install <a href="https://nodejs.org/" target="_blank" rel="noopener">Node.js</a> 20 or later, and download the one-file server: <a class="btn btn-ghost btn-sm" href="arien-mcp.mjs" download>Download arien-mcp.mjs</a></li>
+<li>Add it, using the full path to where you saved it. <code>--scope user</code> makes it available in every project:
+<pre><code>claude mcp add --scope user arien -- node /full/path/to/arien-mcp.mjs</code></pre></li>
+<li>Check that it's connected with <code>claude mcp list</code>, or <code>/mcp</code> inside Claude Code.</li>
+</ol>
+<p class="doc-note" data-remote-live>Online instead: <code>claude mcp add --transport http arien <span data-mcp-url>https://…/mcp</span></code></p>
+</div>
+
+<div class="card doc-card" id="other-local"><span class="tag">On your computer</span><h3>Cursor, VS Code, Windsurf and others</h3>
+<p>Download <a href="arien-mcp.mjs" download>arien-mcp.mjs</a> (needs Node.js 20 or later) and add this to the app's MCP settings file. That is <code>.cursor/mcp.json</code> for Cursor, and <code>.vscode/mcp.json</code> for VS Code (which names the top-level key <code>"servers"</code>):</p>
+<pre><code>{
+  "mcpServers": {
+    "arien": {
+      "command": "node",
+      "args": ["/full/path/to/arien-mcp.mjs"]
+    }
+  }
+}</code></pre>
+<p class="doc-note">Claude Desktop also accepts this in <b>Settings → Developer → Edit config</b>, if you'd rather not use the extension.</p>
+</div>
+
+<div class="card doc-card" id="claude-web"><span class="tag">Online</span><h3>claude.ai and the Claude apps</h3>
+<div data-remote-pending><p class="doc-warn">The online address isn't live yet. Until it is, use Claude Desktop or Claude Code above.</p></div>
+<ol>
+<li>Go to <b>Customize → Connectors</b>, click <b>+</b>, then <b>Add custom connector</b>.</li>
+<li>Name it <b>Arien</b> and enter the server address:
+<pre><code data-mcp-url>https://…/mcp</code></pre></li>
+<li>Leave authentication as <b>none</b>, then click <b>Add</b>. Turn Arien on in a chat from the <b>+</b> menu → <b>Connectors</b>.</li>
+</ol>
+<p class="doc-note">Once added, it works on claude.ai, the desktop app and the mobile apps. On Team and Enterprise plans an Owner adds custom connectors for the organization. The Free plan allows one custom connector. Anthropic's help: <a href="https://support.claude.com/en/articles/11175166" target="_blank" rel="noopener">custom connectors</a>.</p>
+</div>
+
+<div class="card doc-card" id="chatgpt"><span class="tag">Online</span><h3>ChatGPT</h3>
+<div data-remote-pending><p class="doc-warn">The online address isn't live yet. ChatGPT can only connect to online servers.</p></div>
+<ol>
+<li>Turn on <b>Developer mode</b> in ChatGPT's settings. It's under <b>Settings → Apps → Advanced settings</b> in most versions. On Business, Enterprise and Edu workspaces an admin must allow it first.</li>
+<li>Create an app (the <b>+</b> or <b>Create</b> button in Apps). Name it <b>Arien</b>, enter the address below and choose <b>No authentication</b>:
+<pre><code data-mcp-url>https://…/mcp</code></pre></li>
+<li>In a chat, pick Arien from the <b>Developer mode</b> tools in the composer.</li>
+</ol>
+<p class="doc-note">Developer mode is on ChatGPT on the web for Plus, Pro, Business, Enterprise and Edu. OpenAI changes these menus often: see OpenAI's <a href="https://developers.openai.com/api/docs/guides/developer-mode" target="_blank" rel="noopener">developer mode guide</a>.</p>
+</div>
+
+<div class="card doc-card" id="other-remote"><span class="tag">Online</span><h3>Any other MCP client</h3>
+<div data-remote-pending><p class="doc-warn">The online address isn't live yet.</p></div>
+<p>Arien speaks MCP over <b>Streamable HTTP</b> at:</p>
+<pre><code data-mcp-url>https://…/mcp</code></pre>
+<p class="doc-note">No sign-in. POST only (stateless). Health check: <code>/healthz</code>.</p>
+</div>
+</div>
+
+<h2 id="tools" class="doc-h2">What it can do</h2>
+<p class="doc-p">Your assistant chooses the tools itself. You just ask. Every tool only reads and calculates: nothing is saved or changed in your Arien account.</p>
+<div class="card" style="padding: 0; overflow: hidden;"><table class="ptable doc-table" style="margin: 0;">
+<thead><tr><th>Tool</th><th>What it answers</th><th>Weather used</th></tr></thead>
+<tbody>
+<tr><td><code>arien_solar_forecast</code></td><td>The next 7 days: kWh per day and hour, the peak, and the <b>best times to run appliances or charge an EV</b> on solar. Days 1–4 are marked as the validated range.</td><td>7-day forecast</td></tr>
+<tr><td><code>arien_annual_yield</code></td><td>kWh per year and per month, kWh per kWp, share of solar used at home, first-year saving, payback and CO₂ avoided. Uses UK prices unless you give your own.</td><td>Last 12 months, recorded (ERA5)</td></tr>
+<tr><td><code>arien_size_battery_and_inverter</code></td><td>Battery sizes from 2.5 to 13.5 kWh: self-use, extra value a year and the price at which each pays back. The smallest inverter that loses under 1% to clipping, with the UK G98/G99 connection rules.</td><td>Last 12 months</td></tr>
+<tr><td><code>arien_compare_models</code></td><td>All eight Arien models on the same roof, with each one's measured accuracy on real UK homes. Shows how much the forecast depends on the model.</td><td>Forecast or last 12 months</td></tr>
+<tr><td><code>arien_find_location</code></td><td>Turns a place name into coordinates.</td><td>none</td></tr>
+<tr><td><code>arien_model_info</code></td><td>The models, the panel library (10 modules) and the default assumptions.</td><td>none</td></tr>
+</tbody></table></div>
+<p class="doc-p" style="margin-top: 14px;">There is also a ready-made prompt, <b>solar_site_report</b>, for a homeowner-friendly report, in apps that show MCP prompts.</p>
+
+<h2 id="inputs" class="doc-h2">What to tell it</h2>
+<div class="card doc-card">
+<ul>
+<li><b>Where:</b> a town or postcode area, or latitude and longitude.</li>
+<li><b>How big:</b> the system size in kWp (for example 4.3), or the number of panels. You can add the panel model; the default is a 430 W LONGi Hi-MO 6.</li>
+<li><b>Which way it faces:</b> the compass direction (south = 180°, east = 90°, west = 270°). Default: south.</li>
+<li><b>Tilt:</b> the angle from flat, in degrees. Default: 35°, typical for UK pitched roofs.</li>
+<li><b>Optional:</b> shading from trees or buildings (as a percentage), system losses (default 14%), your yearly electricity use, your import and export prices, and a quoted installation cost.</li>
+</ul>
+<p class="doc-note">If you leave something out, the assistant uses the default and should say so. Results are AC output after losses.</p>
+</div>
+
+<h2 id="models" class="doc-h2">Models and accuracy</h2>
+<div class="card doc-card">
+<p>The default model is <b>Real-World-GHI</b>, the same as the digital twin. The thesis models (Real-World-GHI, HDKR, Karamov–Naumov, Kasten and the seasonal rule) were validated on two UK rooftops and are reliable to about 4 days ahead. See <a href="../accuracy/">Accuracy</a>.</p>
+<p>In a December 2026 test on 50 UK homes the models had never seen, Kasten was the most accurate physics model (hourly error 0.115 kW per kWp). <b>Bálint</b>, <b>USM-1</b> and <b>SNN-1</b> are experimental: Bálint over-predicts by about 46% and USM-1 by about 31%. The tools label them, and you shouldn't use their figures for decisions. SNN-1 covers Great Britain and Northern Ireland only.</p>
+</div>
+
+<h2 id="limits" class="doc-h2">Limits</h2>
+<div class="card doc-card"><ul>
+<li><b>No 3D shading.</b> The digital twin traces shadows from nearby buildings and trees, cell by cell. Through an AI assistant, panels are treated as unshaded unless you give a shading percentage. For a full shading study, use the <a href="../twin/">3D twin</a>.</li>
+<li><b>Forecasts get less certain with time.</b> Days 5–7 are indicative. Overcast days are the hardest to forecast.</li>
+<li><b>One recorded year.</b> Yearly figures come from the last 12 months of weather, not a long-term average, so a single year can differ by about ±5–10%.</li>
+<li><b>Money figures are estimates, not financial advice.</b> They use UK defaults (Ofgem price cap, typical install costs) unless you give your own. Get quotes from MCS-certified installers.</li>
+<li><b>Commercial use.</b> Weather comes from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, whose free API is for non-commercial use. For commercial use, get an Open-Meteo API key and enter it in the extension's settings (or set <code>OPEN_METEO_API_KEY</code>).</li>
+<li><b>Fair use online.</b> The online server has usage limits. Heavy or automated use should run Arien on your own computer.</li>
+</ul></div>
+
+<h2 id="privacy" class="doc-h2">Privacy and data</h2>
+<div class="card doc-card"><ul>
+<li><b>On your computer</b> (Claude Desktop, Claude Code, Cursor and others), Arien runs on your machine. Only the location is sent, to Open-Meteo for the weather. Arien receives nothing.</li>
+<li><b>Online</b>, your assistant sends the tool inputs (location, system size and the figures you give) to Arien's server, which fetches weather from Open-Meteo and returns the results. Nothing is stored beyond a short-lived weather cache, and no account or name is involved.</li>
+<li>Your AI assistant's own provider (Anthropic, OpenAI or other) handles your conversation under its own terms.</li>
+<li>Your Arien account and saved sites are not connected to the AI tools.</li>
+</ul></div>
+
+<h2 id="troubleshooting" class="doc-h2">Troubleshooting</h2>
+<div class="card doc-card"><dl class="doc-dl">
+<dt>Claude doesn't use Arien</dt><dd>Check it's switched on: in Claude Desktop under <b>Settings → Extensions</b>, in a chat under <b>+ → Connectors</b>. Then name Arien in your question, for example "Use Arien to…".</dd>
+<dt>"node: command not found" or the server fails to start</dt><dd>Install Node.js 20 or later and use the full path to <code>arien-mcp.mjs</code>. The Claude Desktop extension doesn't need Node.</dd>
+<dt>"Could not complete this: … fetch failed"</dt><dd>The weather service couldn't be reached. Check your internet connection and try again in a minute. Open-Meteo's free API also has a daily limit.</dd>
+<dt>"SNN-1 covers Great Britain and Northern Ireland only"</dt><dd>Ask for the default model instead. It works anywhere.</dd>
+<dt>"Rate limit reached"</dt><dd>The online server is busy. Wait a while, or run Arien on your computer.</dd>
+</dl></div>
+
+<h2 id="developers" class="doc-h2">For developers</h2>
+<div class="card doc-card">
+<p>The source is in the <a href="https://github.com/MadaraPremawardhana/arien-twin/tree/main/mcp" target="_blank" rel="noopener"><code>mcp/</code> folder of the arien-twin repository</a>. It runs the twin's own model code from <code>src/</code>, so the assistant, the twin and the dashboard give the same figures.</p>
+<pre><code>cd mcp && npm install
+npm test               # end-to-end tests with saved weather
+npm start              # stdio
+npm run start:http     # http://127.0.0.1:8787/mcp
+npm run build          # rebuilds web/ai/arien-mcp.mjs and arien.mcpb
+npm run deploy         # Cloudflare Worker (the online address)</code></pre>
+<p class="doc-note">Optional settings: <code>OPEN_METEO_API_KEY</code>, <code>ARIEN_PLANE_A_URL</code>, <code>ARIEN_MCP_TOKEN</code> (requires a bearer token over HTTP), <code>ARIEN_ALLOWED_HOSTS</code> and <code>ARIEN_RATE_LIMIT</code>. Server version <span data-mcp-version>0.2.0</span>.</p>
+</div>
+
+<p class="doc-foot">Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0). SNN-1 trained on <code>uk_pv</code> by Sheffield Solar and Open Climate Fix (CC BY 4.0). MCP is an open standard, <a href="https://modelcontextprotocol.io/" target="_blank" rel="noopener">modelcontextprotocol.io</a>. Claude is a product of Anthropic and ChatGPT of OpenAI; Arien is not affiliated with either.</p>
+</div></section>
+<footer><div class="wrap"><div class="foot-grid"><div><a class="brand" href="../" style="font-size: 18px;"><svg class="mark" viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="7.5" fill="#F2A516"></circle><g stroke="#0E2238" stroke-width="2" stroke-linecap="round"><path d="M16 2v4M16 26v4M2 16h4M26 16h4M6 6l2.8 2.8M23.2 23.2 26 26M26 6l-2.8 2.8M8.8 23.2 6 26"></path></g></svg> Arien</a><p style="color: rgb(124, 138, 155); font-size: 13.5px; margin-top: 12px; max-width: 24em;">Physics-based digital twins for short-term solar forecasting.</p>
+</div>
+<div><h5>Product</h5>
+<a href="../#how">How it works</a><a href="../#pricing">Pricing</a><a href="../dashboard/">Dashboard</a><a href="../twin/">3D twin</a><a href="../ai/">AI assistants</a></div>
+<div><h5>Company</h5>
+<a href="https://scholar.google.com/citations?user=DW7RRvgAAAAJ&amp;hl=en" target="_blank" rel="noopener noreferrer">Research</a><a href="../contact/">Contact</a></div>
+<div><h5>Legal</h5>
+<a href="../privacy/">Privacy</a><a href="../terms/">Terms</a><a href="../data/">Data &amp; security</a></div>
+</div>
+</div>
+<div class="foot-note"><span>© 2026 Arien. Physics-based solar forecasting.</span></div>
+</footer>
+</div>
+<script src="../config.js?v=1497b939"></script>
+<script type="module" src="../assets/app.js?v=1497b939"></script>
+</body>
+</html>

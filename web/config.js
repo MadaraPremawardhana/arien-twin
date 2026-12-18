@@ -11,5 +11,7 @@ window.ARIEN_CONFIG = {
   // This address is readable by anyone who views the site's source.
   contactEmail: 'madarapremawardana@gmail.com',
   // The digital twin this site embeds. Its origin must be listed in the twin's src/account.js (PARENTS) and vice versa.
-  twinUrl: 'https://madarapremawardhana.github.io/arien-twin/'
+  twinUrl: 'https://madarapremawardhana.github.io/arien-twin/',
+  // The online ARIEN MCP server (Cloudflare Worker in mcp/), shown on the AI assistants page. Empty until deployed.
+  mcpUrl: ''
 };

@@ -25,6 +25,7 @@ PAGES = {
     'privacy':   ('privacy/index.html',         'Privacy Policy · Arien',               'site',     'privacy.html'),
     'terms':     ('terms/index.html',           'Terms of Service · Arien',             'site',     'terms.html'),
     'data':      ('data/index.html',            'Data & Security · Arien',              'site',     'data.html'),
+    'ai':        ('ai/index.html',              'Use Arien in AI assistants · Arien',   'site',     'ai.html'),
     'login':     ('login/index.html',           'Log in · Arien',                       'bare',     'login.html'),
     'register':  ('register/index.html',        'Create your account · Arien',          'bare',     'register.html'),
     'forgot':    ('forgot-password/index.html', 'Reset password · Arien',               'bare',     'forgot.html'),

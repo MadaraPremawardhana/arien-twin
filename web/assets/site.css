@@ -1199,3 +1199,46 @@ dialog.modal .modal-done .btn { margin-top: 20px; }
 .toasts .t { background: #fff; color: #0E2238; border: 1px solid #E6EAEF; border-radius: 12px; padding: 12px 16px; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); font-family: "Manrope", system-ui, sans-serif; font-size: 14px; }
 .toasts .t b { display: block; font-weight: 700; }
 .toasts .t.bad { border-color: #F3C4B4; }
+
+/* ---- AI assistants page (ai/) ---- */
+.st .doc-in { max-width: 980px; margin: 0 auto; }
+.st .doc-lead { color: var(--ink-2); font-size: 17px; line-height: 1.7; margin-top: 16px; max-width: 50em; }
+.st .doc-p { color: var(--ink-2); font-size: 16px; line-height: 1.7; margin: 0 0 18px; max-width: 52em; }
+.st .doc-h2 { font-size: 26px; margin: 56px 0 14px; scroll-margin-top: 90px; }
+.st .doc-try { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; align-items: center; }
+.st .doc-try span { font-family: var(--fm); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--eyebrow); margin-right: 4px; }
+.st .doc-try q { quotes: '“' '”'; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); border-radius: 14px; padding: 9px 14px; font-size: 14.5px; color: var(--ink); max-width: 100%; }
+.st .doc-toc { margin-top: 28px; padding: 16px 22px; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: baseline; }
+.st .doc-toc b { font-family: var(--fm); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--eyebrow); margin-right: 6px; }
+.st .doc-toc a { font-weight: 600; font-size: 14.5px; color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.st .doc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.st .doc-card { padding: 22px 24px; scroll-margin-top: 90px; min-width: 0; }
+.st .doc-card .tag { font-family: var(--fm); font-size: 11px; font-weight: 500; color: var(--ink-3); text-transform: uppercase; letter-spacing: .1em; }
+.st .doc-card h3 { font-size: 19px; margin: 6px 0 10px; }
+.st .doc-card p, .st .doc-card li, .st .doc-card dd { color: var(--ink-2); font-size: 15px; line-height: 1.65; }
+.st .doc-card p { margin-top: 8px; }
+.st .doc-card ol, .st .doc-card ul { padding-left: 20px; margin: 6px 0 0; }
+.st .doc-card ol { list-style: decimal; } .st .doc-card ul { list-style: disc; }
+.st .doc-card li { margin: 7px 0; }
+.st .doc-card li::marker { color: var(--sun-deep); font-weight: 700; }
+.st .doc-card a:not(.btn), .st .doc-foot a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.st .doc-note { display: block; color: var(--ink-3) !important; font-size: 13.5px !important; margin-top: 8px; }
+.st .doc-warn { background: #FFF4D6; color: #6B4300 !important; border-radius: 12px; padding: 9px 12px; font-size: 14px !important; margin: 0 0 8px !important; }
+.st .doc-muted { opacity: .55; }
+.st .doc code { font-family: var(--fm); font-size: .88em; background: var(--line-2); border-radius: 6px; padding: 1px 5px; overflow-wrap: anywhere; }
+.st .doc pre { position: relative; background: #16132B; color: #ECEAF7; border-radius: 12px; padding: 14px 78px 14px 16px; margin: 10px 0 4px; overflow-x: auto; font-size: 13px; line-height: 1.6; }
+.st .doc pre code { background: none; padding: 0; color: inherit; font-size: inherit; overflow-wrap: normal; white-space: pre; }
+.st .doc-copy { position: absolute; top: 8px; right: 8px; font-family: var(--fb); font-size: 12px; font-weight: 700; color: #16132B; background: var(--accent); border: 0; border-radius: 999px; padding: 4px 11px; cursor: pointer; opacity: .9; }
+.st .doc-copy:hover { opacity: 1; }
+.st .btn-sm { padding: 7px 14px; font-size: 13.5px; margin: 6px 0 2px; }
+.st .doc-table td { vertical-align: top; font-size: 14.5px; line-height: 1.55; }
+.st .doc-table td:first-child { white-space: nowrap; }
+.st .doc-dl dt { font-weight: 700; color: var(--ink); margin-top: 14px; }
+.st .doc-dl dt:first-child { margin-top: 0; }
+.st .doc-dl dd { margin: 4px 0 0; }
+.st .doc-foot { color: var(--ink-3); font-size: 13px; line-height: 1.6; margin-top: 40px; max-width: 60em; }
+@media (max-width: 760px) {
+  .st .doc-grid { grid-template-columns: minmax(0, 1fr); }
+  .st .doc-table td:first-child { white-space: normal; }
+  .st .doc-h2 { font-size: 22px; }
+}

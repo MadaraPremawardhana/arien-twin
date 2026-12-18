@@ -1,0 +1,25 @@
+{
+  "name": "arien-mcp",
+  "version": "0.2.0",
+  "description": "ARIEN solar digital twin as an MCP server for Claude, ChatGPT and other AI assistants",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "bin": { "arien-mcp": "src/node.js" },
+  "engines": { "node": ">=20.10" },
+  "scripts": {
+    "start": "node src/node.js",
+    "start:http": "node src/node.js --http",
+    "test": "node --test --test-concurrency=1 test/*.test.js",
+    "build": "node build.mjs",
+    "deploy": "npx wrangler deploy"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "^2.1.2",
+    "esbuild": "^0.25.0"
+  }
+}
